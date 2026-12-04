@@ -21,6 +21,8 @@ REGISTRY="${REGISTRY:-naimfer}"
 FAILED_LOG="$HOME_DIR/failed-releases.log"
 
 log() { echo "[rollback $(date +%H:%M:%S)] $*"; }
+# Quoi qu'il arrive, la collecte planifiée (suspendue par le déploiement) est réactivée.
+trap 'kubectl -n "$NS" patch cronjob etl -p "{\"spec\":{\"suspend\":false}}" >/dev/null 2>&1 || true' EXIT
 fail() { echo "[rollback] ÉCHEC : $*" >&2; exit 1; }
 
 if [[ -n "${2:-}" ]]; then

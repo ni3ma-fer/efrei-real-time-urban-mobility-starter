@@ -11,6 +11,9 @@ DASHBOARD=http://127.0.0.1:30501
 PROMETHEUS=http://127.0.0.1:30090
 GRAFANA=http://127.0.0.1:30300
 
+# Le déploiement suspend la collecte planifiée ; elle reprend dès la fin de la vérification.
+trap 'kubectl -n "$NS" patch cronjob etl -p "{\"spec\":{\"suspend\":false}}" >/dev/null 2>&1 || true' EXIT
+
 ok()   { echo "  OK   $*"; }
 fail() { echo "  ÉCHEC $*" >&2; exit 1; }
 

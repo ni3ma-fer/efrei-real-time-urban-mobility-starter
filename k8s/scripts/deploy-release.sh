@@ -40,6 +40,17 @@ if ! kubectl -n "$NS" get secret mobility-db >/dev/null 2>&1; then
   log "Secret mobility-db créé"
 fi
 
+# 2 bis. Pas de collecte planifiée pendant le déploiement et la vérification : sur une VM de
+#    4 vCPU, une collecte (≈ 5 000 écritures sur 3 nœuds Cassandra) qui tombe en même temps
+#    que le démarrage des nouveaux pods et que la collecte de vérification sature le
+#    processeur et fait expirer des écritures (builds #15 et #17). verify-release.sh
+#    réactive le CronJob à sa sortie, que la vérification réussisse ou non.
+kubectl -n "$NS" patch cronjob etl -p '{"spec":{"suspend":true}}' >/dev/null 2>&1 || true
+for j in $(kubectl -n "$NS" get jobs -o jsonpath='{range .items[?(@.status.active)]}{.metadata.name}{" "}{end}' 2>/dev/null); do
+  log "Attente de la collecte en cours $j"
+  kubectl -n "$NS" wait --for=condition=complete "job/$j" --timeout=240s >/dev/null 2>&1 || true
+done
+
 # 3. Application des manifests.
 log "Déploiement de la release $TAG"
 kubectl apply -k "$RELEASE_DIR/overlay"

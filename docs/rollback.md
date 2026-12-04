@@ -94,7 +94,7 @@ Ce retour ne concerne que l'image et le pod template d'un Deployment : il ne tou
 
 ## Tests réels
 
-Sept rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : trois incidents d'infrastructure (sections 1, 5 et 7), un défaut du contrôle de vérification (section 6), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
+Huit rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : quatre incidents d'infrastructure (sections 1, 5 et 7), un défaut du contrôle de vérification (section 6), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
 
 ### 1. Incident réel : rollback automatique au build #9
 
@@ -244,7 +244,7 @@ Le build #12 a ajouté au script de vérification un contrôle de Prometheus et 
 
 Correction : comptage tolérant l'absence de résultat, testé sur la VM avant d'être poussé (`OK Prometheus … 6 cibles collectées, aucune en échec`). C'est la limite d'un rollback automatique : il protège contre une release défectueuse, pas contre un défaut du contrôle lui-même. Le build reste rouge et le journal permet de trancher.
 
-### 7. Troisième incident réel : VM saturée pendant le build #15
+### 7. Builds #15 et #17 : VM saturée par des collectes simultanées
 
 Build #15 (`1.0.0-c71d1ee`, une simple correction du dashboard Grafana) :
 
@@ -265,7 +265,19 @@ Finished: FAILURE
 
 Le rollback a remis le service en état et l'a vérifié (API, 3 nœuds Cassandra, collecte ETL). La même release, relancée 3 minutes plus tard sur une VM au calme (build #16), a été déployée et vérifiée sans erreur : le défaut venait de l'environnement, pas de la release.
 
-**Correction.** `1.0.0-c71d1ee` restait inscrite dans `failed-releases.log` alors qu'elle tournait, vérifiée : un futur rollback « previous » l'aurait sautée. `verify-release.sh` retire maintenant de ce fichier une release qui passe la vérification.
+Le build #17 (`1.0.0-454178a`) a échoué de la même façon une vingtaine de minutes plus tard, cette fois à la vérification : la collecte de contrôle s'est terminée en `partial` (des écritures Cassandra ont expiré), et le pipeline est revenu à `1.0.0-c71d1ee`.
+
+```
+  OK   collecte ETL etl-verify-1-0-0-454178a-1796399229 terminée
+  ÉCHEC dernière ingestion : {"id":54,"status":"partial", …}
+[rollback 16:50:19] Retour à la release 1.0.0-c71d1ee (release écartée : 1.0.0-454178a)
+```
+
+**Cause commune.** Dans les deux cas, une collecte planifiée (toutes les 5 minutes) tombait pendant le déploiement : avec le démarrage des nouveaux pods et la collecte lancée par la vérification, deux séries d'environ 5 000 écritures arrivaient en même temps sur les 3 nœuds Cassandra. Les trois JVM Cassandra et les nouveaux pods se partageaient 4 vCPU : processeur saturé à 98 %, sondes en échec, et même le kubelet signalait le nœud `NotReady` quelques secondes.
+
+**Corrections.**
+- `deploy-release.sh` suspend la collecte planifiée et attend la fin d'une collecte en cours avant d'appliquer la release ; `verify-release.sh` la réactive à sa sortie, que la vérification réussisse ou non (`trap … EXIT`), et `rollback.sh` aussi. La seule collecte pendant un déploiement est désormais celle de la vérification.
+- `1.0.0-c71d1ee` restait inscrite dans `failed-releases.log` alors qu'elle tournait, vérifiée : sans correction, le rollback du build #17 l'aurait sautée. `verify-release.sh` retire maintenant de ce fichier une release qui passe la vérification (le rollback du build #17 est bien revenu à `c71d1ee`).
 
 ### Traces laissées sur la VM
 
@@ -303,5 +315,6 @@ $ cat ~/urban-mobility/rollbacks.log
 | build #11 → `6a3de9d` | automatique, incident réel (K3s redémarré) | 1 min 12 s | non mesuré |
 | build #12 → `6a3de9d` | automatique, bug du nouveau contrôle de supervision | 16 s (déploiement) ; vérification en échec pour la même cause | non mesuré |
 | build #15 → `41bbe9b` | automatique, incident réel (VM saturée) | 1 min 30 s | non mesuré |
+| build #17 → `c71d1ee` | automatique, incident réel (VM saturée, collecte `partial`) | 1 min 30 s | non mesuré |
 
 Quand les manifests des bases ne changent pas, le rollback ne coupe pas le service. Quand ils changent, la coupure correspond au redémarrage de PostgreSQL, une seule instance : moins de 20 secondes ici.
