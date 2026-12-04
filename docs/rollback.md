@@ -94,7 +94,7 @@ Ce retour ne concerne que l'image et le pod template d'un Deployment : il ne tou
 
 ## Tests réels
 
-Quatre rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : un incident (pas une simulation), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
+Six rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : deux incidents d'infrastructure (sections 1 et 5), un défaut du contrôle de vérification (section 6), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
 
 ### 1. Incident réel : rollback automatique au build #9
 
@@ -216,6 +216,34 @@ Même job, `TARGET_TAG=1.0.0-6a3de9d` :
 === Sonde : 86 requêtes, 3 hors 200          (14:55:15 → 14:55:25, redémarrage de PostgreSQL)
 ```
 
+### 5. Second incident réel : K3s redémarré pendant le build #11
+
+Build #11 (`1.0.0-df54e52`), pendant le déploiement :
+
+```
+[deploy 15:11:12] Déploiement de la release 1.0.0-df54e52
+error: timed out waiting for the condition                                  ← 15:16:16
+[rollback 15:16:30] Retour à la release 1.0.0-6a3de9d (release écartée : 1.0.0-df54e52)
+[deploy 15:16:55] Release 1.0.0-6a3de9d déployée
+  OK   api : naimfer/mobility-api:1.0.0-6a3de9d, 2/2 pods prêts
+  …
+  OK   dernière ingestion réussie, 5012 véhicules
+[rollback 15:17:42] Rollback vers 1.0.0-6a3de9d terminé et vérifié
+Finished: FAILURE
+```
+
+**Cause.** Le journal de K3s montre des requêtes lentes sur sa base interne (`Slow SQL` sur SQLite/kine), puis un arrêt (`level=fatal msg="Transaction commit failed"`) à 15:13:28, et un redémarrage par systemd. Pendant environ 3 minutes, l'API Kubernetes n'a pas répondu et les rollouts n'ont pas pu aboutir. La VM manquait d'entrées/sorties disque : les images Docker de chaque build étaient entièrement reconstruites puis retéléchargées par la VM, sur le même SSD que l'hôte.
+
+**Correction** (commit `c22df4a`) : dans les Dockerfiles, les métadonnées de build (`ARG VERSION`, `VCS_REF`, `BUILD_DATE` et le `LABEL`) sont déclarées après l'installation des dépendances. Elles invalidaient le cache Docker à chaque build. Désormais, seules les couches du code changent d'une release à l'autre : quelques centaines de Ko au lieu de plusieurs centaines de Mo à construire, pousser et tirer.
+
+Le rollback, lui, a fonctionné dès que K3s est revenu : release précédente remise et vérifiée en 1 min 12 s.
+
+### 6. Build #12 : un contrôle de vérification défectueux
+
+Le build #12 a ajouté au script de vérification un contrôle de Prometheus et de Grafana. Le comptage des cibles en échec (`grep … | wc -l`) faisait échouer le script quand il n'y en avait **aucune** : avec `set -o pipefail`, le code 1 de `grep` sans résultat arrêtait le script sans message. Le pipeline a donc déclenché le rollback d'une release saine, et la vérification du rollback a échoué pour la même raison. Le service n'a pas été interrompu.
+
+Correction : comptage tolérant l'absence de résultat, testé sur la VM avant d'être poussé (`OK Prometheus … 6 cibles collectées, aucune en échec`). C'est la limite d'un rollback automatique : il protège contre une release défectueuse, pas contre un défaut du contrôle lui-même. Le build reste rouge et le journal permet de trancher.
+
 ### Traces laissées sur la VM
 
 Historique Kubernetes du Deployment `api`, avec le motif de chaque révision :
@@ -249,5 +277,7 @@ $ cat ~/urban-mobility/rollbacks.log
 | `defect0` → `6a3de9d` | automatique, test | 13 s | 0 / 148 |
 | `6a3de9d` → `c7331c0` | manuel, Jenkins | 3 min 40 s | 5 / 100 (≈ 17 s, PostgreSQL redémarré) |
 | `c7331c0` → `6a3de9d` | manuel, Jenkins | 2 min 41 s | 3 / 86 (≈ 10 s, PostgreSQL redémarré) |
+| build #11 → `6a3de9d` | automatique, incident réel (K3s redémarré) | 1 min 12 s | non mesuré |
+| build #12 → `6a3de9d` | automatique, bug du nouveau contrôle de supervision | 16 s (déploiement) ; vérification en échec pour la même cause | non mesuré |
 
 Quand les manifests des bases ne changent pas, le rollback ne coupe pas le service. Quand ils changent, la coupure correspond au redémarrage de PostgreSQL, une seule instance : moins de 20 secondes ici.

@@ -44,10 +44,10 @@ Jenkins › Administrer Jenkins › Credentials › System › Global credential
 | ID | Type | Contenu | Utilisé par |
 |---|---|---|---|
 | `dockerhub` | Username with password | utilisateur `naimfer`, mot de passe = token d'accès Docker Hub (Account settings › Personal access tokens, droits *Read & Write*) | Publication Docker Hub |
-| `k8s-vm-ssh` | SSH Username with private key | utilisateur `ubuntu`, clé privée autorisée sur la VM K3s | Déploiement, Vérification |
+| `k8s-vm-ssh` | SSH Username with private key | créé automatiquement au démarrage depuis `ci/secrets/k8s_deploy_ed25519` (utilisateur `ubuntu`) | Déploiement, Vérification, rollback |
 | `sonar-token` | Secret text | créé automatiquement au démarrage depuis `SONAR_TOKEN` | Analyse SonarQube |
 
-Le token Docker Hub et la clé SSH sont saisis uniquement dans Jenkins, qui les masque dans les journaux.
+Le token Docker Hub est saisi uniquement dans Jenkins, la clé SSH reste dans `ci/secrets/` (ignoré par Git) ; Jenkins les masque dans les journaux.
 
 ## Image Jenkins
 
@@ -174,6 +174,7 @@ Release 1.0.0-c7331c0 vérifiée.
 | Étape Quality Gate bloquée en attente | SonarQube refuse les webhooks vers des adresses privées | sous-réseau Docker de la CI autorisé (`sonar.validateWebhooks.allowedAddresses`) |
 | Préparation en 3 min 30 | dépendances retéléchargées à chaque build | cache pip dans le volume Jenkins (40 s) |
 | Job `urban-mobility-rollback` absent de l'interface après redémarrage | `config.xml` écrit par Job DSL mais job non chargé en mémoire | rechargement de la configuration (`Manage Jenkins → Reload Configuration from Disk`, ou `POST /reload`) |
+| Build #12 rouge, rollback automatique d'une release saine | contrôle Prometheus du script de vérification : `grep` sans résultat (aucune cible en panne) + `pipefail` = arrêt silencieux | comptage tolérant l'absence de résultat ([rollback.md](rollback.md#6-build-12--un-contrôle-de-vérification-défectueux)) |
 | Build #9 rouge, rollback automatique déclenché | VM saturée pendant le déploiement : sondes PostgreSQL expirées (1 s), PostgreSQL redémarré, ETL de vérification hors délai | délais des sondes portés à 5–10 s (commit `6a3de9d`) ; détail dans [rollback.md](rollback.md#1-incident-réel--rollback-automatique-au-build-9) |
 
 ## Rollback

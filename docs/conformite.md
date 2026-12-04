@@ -17,7 +17,7 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 
 | Exigence | État | Preuve |
 |---|---|---|
-| Exécution périodique | ✅ | `--loop` (compose) ; CronJob K8s ⬜ |
+| Exécution périodique | ✅ | `--loop` (compose) ; CronJob K8s toutes les 5 min (`k8s/base/etl-cronjob.yaml`) |
 | Nettoyage : types, nulls, doublons, coordonnées, dates | ✅ | `transform.py`, `tests/unit/test_transform.py` |
 | Batterie en %, autonomie en km | ✅ | `rules.normalize_battery_pct`, `rules.meters_to_km` |
 | Erreurs réseau, réponses invalides | ✅ | `tests/unit/test_extract.py` |
@@ -71,5 +71,5 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 |---|---|---|
 | Aucun secret dans Git / images | ✅ | `.env` ignoré, `.dockerignore`, mot de passe via variable d'environnement uniquement |
 | Résilience : erreurs, health checks, persistance | ✅ | applicatif ; probes startup/readiness/liveness, volumes persistants, `maxUnavailable: 0`, PDB Cassandra ([kubernetes.md](kubernetes.md)) |
-| Rollback documenté et testé (§7) | ✅ | automatique (post failure Jenkins) et manuel (job `urban-mobility-rollback`, script VM) ; 3 rollbacks réels dont 1 sans aucune requête en échec ([rollback.md](rollback.md#tests-réels)) |
-| Reproductibilité | 🟡 | `docker compose up` documenté ; procédure complète ⬜ |
+| Rollback documenté et testé (§7) | ✅ | automatique (post failure Jenkins) et manuel (job `urban-mobility-rollback`, script VM) ; 6 rollbacks réels : 3 automatiques sur incident (builds #9, #11, #12), 1 automatique sur release défectueuse sans aucune requête en échec, 2 manuels via Jenkins ([rollback.md](rollback.md#tests-réels)) |
+| Reproductibilité | ✅ | local : `docker compose up` ; chaîne complète en 5 étapes scriptées ([README — Installation complète](../README.md#installation-complète--de-zéro-au-cluster)) ; manifests, dashboards et configuration CI versionnés |

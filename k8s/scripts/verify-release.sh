@@ -68,8 +68,10 @@ ok "dashboard $DASHBOARD"
 if kubectl get namespace monitoring >/dev/null 2>&1; then
   curl -fsS -o /dev/null "$PROMETHEUS/-/ready" || fail "Prometheus non prêt"
   targets=$(curl -fsS "$PROMETHEUS/api/v1/targets?state=active")
-  up_count=$(grep -o '"health":"up"' <<<"$targets" | wc -l)
-  down_count=$(grep -o '"health":"down"' <<<"$targets" | wc -l)
+  # grep sort en 1 quand il ne trouve rien (aucune cible down) : avec pipefail, cela
+  # arrêterait le script sans message. Le comptage tolère donc l'absence de résultat.
+  up_count=$(grep -o '"health":"up"' <<<"$targets" | wc -l) || true
+  down_count=$(grep -o '"health":"down"' <<<"$targets" | wc -l) || true
   [[ "$up_count" -gt 0 && "$down_count" -eq 0 ]] || fail "Prometheus : $up_count cible(s) up, $down_count down"
   ok "Prometheus $PROMETHEUS : $up_count cibles collectées, aucune en échec"
   curl -fsS "$GRAFANA/api/health" | grep -q '"database": *"ok"' || fail "Grafana injoignable"
