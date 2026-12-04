@@ -1,0 +1,34 @@
+# Configuration non sensible, commune à l'API, au dashboard et à l'ETL.
+# Le mot de passe PostgreSQL est dans le Secret « mobility-db », créé hors Git
+# par k8s/scripts/deploy-release.sh (valeur aléatoire générée sur la VM).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mobility-config
+data:
+  APP_ENV: production
+  LOG_LEVEL: INFO
+
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: mobility
+  POSTGRES_USER: mobility
+
+  # Les trois nœuds du StatefulSet, par leur nom DNS stable (service headless).
+  CASSANDRA_ENABLED: "true"
+  CASSANDRA_HOSTS: cassandra-0.cassandra,cassandra-1.cassandra,cassandra-2.cassandra
+  CASSANDRA_PORT: "9042"
+  CASSANDRA_KEYSPACE: mobility
+  CASSANDRA_DATACENTER: datacenter1
+  # RF=3 : chaque donnée sur les 3 nœuds. Écriture LOCAL_QUORUM (2/3), lecture LOCAL_ONE.
+  CASSANDRA_REPLICATION_FACTOR: "3"
+  CASSANDRA_WRITE_CONSISTENCY: LOCAL_QUORUM
+  CASSANDRA_READ_CONSISTENCY: LOCAL_ONE
+
+  WEATHER_LATITUDE: "48.8566"
+  WEATHER_LONGITUDE: "2.3522"
+  HTTP_MAX_RETRIES: "3"
+  ETL_INTERVAL_SECONDS: "300"
+
+  # Dashboard -> API (service interne)
+  API_URL: http://api:8000

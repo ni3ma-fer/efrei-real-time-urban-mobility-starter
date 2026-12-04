@@ -1,0 +1,112 @@
+# Cassandra : historique des snapshots, 3 nœuds, keyspace en RF=3 (§5.8).
+#
+# Service headless : chaque pod a un nom DNS stable (cassandra-0.cassandra, …) utilisé
+# comme seed et par les clients. publishNotReadyAddresses permet aux nœuds de se
+# découvrir (gossip) avant d'être prêts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: cassandra
+  labels:
+    app.kubernetes.io/name: cassandra
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: cassandra
+  ports:
+    - name: cql
+      port: 9042
+    - name: intra-node
+      port: 7000
+---
+# Pendant une maintenance volontaire (drain, mise à jour), au plus un nœud absent :
+# les écritures en QUORUM (2/3) restent possibles.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cassandra
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cassandra
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cassandra
+  labels:
+    app.kubernetes.io/name: cassandra
+    app.kubernetes.io/component: database
+spec:
+  serviceName: cassandra
+  replicas: 3
+  # OrderedReady (défaut) : un nœud rejoint l'anneau seulement quand le précédent est prêt,
+  # Cassandra ne supporte pas l'arrivée simultanée de plusieurs nœuds.
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cassandra
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cassandra
+        app.kubernetes.io/component: database
+    spec:
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: cassandra
+          image: cassandra:4.1
+          ports:
+            - name: cql
+              containerPort: 9042
+            - name: intra-node
+              containerPort: 7000
+          env:
+            - name: CASSANDRA_CLUSTER_NAME
+              value: urban-mobility
+            - name: CASSANDRA_SEEDS
+              value: cassandra-0.cassandra.urban-mobility.svc.cluster.local
+            - name: CASSANDRA_ENDPOINT_SNITCH
+              value: GossipingPropertyFileSnitch
+            - name: CASSANDRA_DC
+              value: datacenter1
+            - name: CASSANDRA_RACK
+              value: rack1
+            # Heap réduit (VM de 9 Go) ; Cassandra utilise aussi de la mémoire hors heap.
+            - name: MAX_HEAP_SIZE
+              value: 512M
+            - name: HEAP_NEWSIZE
+              value: 128M
+          readinessProbe:
+            tcpSocket:
+              port: cql
+            initialDelaySeconds: 40
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: intra-node
+            initialDelaySeconds: 120
+            periodSeconds: 20
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              exec:
+                # Vide les memtables sur disque et quitte l'anneau proprement.
+                command: ["nodetool", "drain"]
+          resources:
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {memory: 1536Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/cassandra
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 3Gi

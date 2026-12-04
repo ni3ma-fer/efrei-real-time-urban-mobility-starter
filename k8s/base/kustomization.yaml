@@ -1,0 +1,28 @@
+# Socle des manifests. Le tag des images est fixé au déploiement par
+# k8s/scripts/deploy-release.sh (overlay généré avec le tag <version>-<commit> du build).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: urban-mobility
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: urban-mobility
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - postgres.yaml
+  - cassandra.yaml
+  - api.yaml
+  - dashboard.yaml
+  - etl-cronjob.yaml
+
+# Valeur par défaut (dernier build validé) ; jamais « latest » sur le cluster.
+images:
+  - name: naimfer/mobility-api
+    newTag: 1.0.0-3a186d1
+  - name: naimfer/mobility-etl
+    newTag: 1.0.0-3a186d1
+  - name: naimfer/mobility-dashboard
+    newTag: 1.0.0-3a186d1
