@@ -1,5 +1,8 @@
 # Image `mobility-api` : API REST FastAPI + métriques Prometheus.
 -r base.txt
 fastapi>=0.115,<1.0
+# Dépendance de FastAPI. La 1.46.0 (04/12/2026) a changé la signature de
+# opentelemetry._logs.get_logger() : FastAPI plante sur chaque requête (build #21).
+opentelemetry-api<1.46
 uvicorn[standard]>=0.32,<1.0
 prometheus-client>=0.21,<1.0
