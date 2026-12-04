@@ -24,6 +24,8 @@ pipeline {
     environment {
         REGISTRY = "${env.DOCKERHUB_NAMESPACE ?: 'naimfer'}"
         PIP_DISABLE_PIP_VERSION_CHECK = '1'
+        // Cache pip dans le volume Jenkins : la préparation passe de ~3 min à quelques secondes.
+        PIP_CACHE_DIR = "${env.JENKINS_HOME}/.cache/pip"
         PYTHONDONTWRITEBYTECODE = '1'
     }
 

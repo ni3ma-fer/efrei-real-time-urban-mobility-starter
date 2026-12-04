@@ -2,11 +2,16 @@
 # Justification des exclusions : docs/tests-qualite.md, section « Périmètre ».
 [run]
 branch = True
-source =
-    mobility
-    starter
-    frontend
+# Mesure depuis la racine : le rapport XML nomme les paquets mobility.api, starter.api…
+# (avec trois racines séparées, « api » apparaîtrait deux fois et le plugin Coverage
+# de Jenkins refuserait le rapport). Le périmètre reste mobility/, starter/, frontend/.
+source = .
+relative_files = True
 omit =
+    tests/*
+    # Outillage hors application : export de schémas, installation de la CI.
+    scripts/*
+    ci/*
     # Script de démonstration du starter kit (affichage console, aucune logique métier).
     starter/main.py
     # Interface Streamlit : rendu graphique testé manuellement ; la logique est dans

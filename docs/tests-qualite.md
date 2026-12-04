@@ -42,6 +42,7 @@ Exclus, avec justification :
 | Fichier | Raison |
 |---|---|
 | `starter/main.py` | script de démonstration du starter kit : affichage console, aucune logique utilisée en production |
+| `scripts/`, `ci/` | outillage hors application : export des schémas et de la spécification OpenAPI, installation de Jenkins/SonarQube ; vérifiés en les exécutant |
 | `frontend/app.py` | mise en page Streamlit (appels `st.*`) ; la logique testable (appels API, couleurs, préparation des données) est extraite dans des modules couverts |
 | lignes `# pragma: no cover` | connexion à un vrai cluster Cassandra et points d'entrée `main()` : vérifiés par l'exécution réelle (docker-compose, Kubernetes) |
 
