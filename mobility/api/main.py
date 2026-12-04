@@ -49,8 +49,10 @@ def create_app(
                 repository.create_schema()
             except SQLAlchemyError as exc:  # la readiness restera en 503 tant que la base est absente
                 logger.error("Création du schéma PostgreSQL impossible au démarrage : %s", exc)
-        yield
-        provider.close()
+        try:
+            yield
+        finally:  # fermeture de la session Cassandra même si l'arrêt est interrompu
+            provider.close()
 
     app = FastAPI(
         title="Urban Mobility Intelligence API",

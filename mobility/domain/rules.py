@@ -6,7 +6,19 @@ docs/data-pipeline.md (section « Règles métier »).
 """
 from __future__ import annotations
 
+import math
 from enum import Enum
+from typing import Any
+
+def is_missing(value: Any) -> bool:
+    """Vrai pour None et NaN (valeur absente dans un DataFrame pandas)."""
+    if value is None:
+        return True
+    try:
+        return math.isnan(value)
+    except TypeError:  # chaîne, booléen non numérique… : valeur présente
+        return False
+
 
 # Seuils du cahier des charges (§5.3) : < 20 % critique, 20-40 % faible, >= 40 % correct.
 CRITICAL_BATTERY_THRESHOLD = 20.0
@@ -41,7 +53,7 @@ class VehicleStatus(str, Enum):
 
 def battery_level(battery_pct: float | None) -> BatteryLevel:
     """Classe une charge (en %) selon les seuils du cahier des charges."""
-    if battery_pct is None or battery_pct != battery_pct:  # None ou NaN
+    if is_missing(battery_pct):
         return BatteryLevel.UNKNOWN
     if battery_pct < CRITICAL_BATTERY_THRESHOLD:
         return BatteryLevel.CRITICAL
@@ -76,7 +88,7 @@ def normalize_battery_pct(raw: float | None) -> float | None:
     déjà exprimée entre 1 et 100 est conservée telle quelle (tolérance si le
     fournisseur change de convention). Toute autre valeur est invalide.
     """
-    if raw is None or raw != raw:
+    if is_missing(raw):
         return None
     try:
         value = float(raw)
@@ -91,7 +103,7 @@ def normalize_battery_pct(raw: float | None) -> float | None:
 
 def meters_to_km(raw: float | None) -> float | None:
     """Convertit une autonomie en mètres vers des kilomètres (valeurs négatives rejetées)."""
-    if raw is None or raw != raw:
+    if is_missing(raw):
         return None
     try:
         value = float(raw)
@@ -104,7 +116,7 @@ def meters_to_km(raw: float | None) -> float | None:
 
 def in_paris_bbox(lat: float | None, lon: float | None) -> bool:
     """Vrai si les coordonnées sont présentes et dans l'emprise de Paris."""
-    if lat is None or lon is None or lat != lat or lon != lon:
+    if is_missing(lat) or is_missing(lon):
         return False
     return (
         PARIS_BBOX["lat_min"] <= lat <= PARIS_BBOX["lat_max"]

@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from mobility.domain.rules import BatteryLevel, VehicleStatus
+from mobility.domain.rules import BatteryLevel, VehicleStatus, is_missing
 
 # Tranches de batterie (en %) pour l'histogramme de répartition.
 BATTERY_BUCKETS: list[tuple[int, int]] = [(i, i + 10) for i in range(0, 100, 10)]
@@ -23,7 +23,7 @@ def _mean(values: list[float]) -> float | None:
 
 
 def _present(value: Any) -> bool:
-    return value is not None and value == value  # exclut None et NaN
+    return not is_missing(value)
 
 
 def compute_fleet_kpis(vehicles: Iterable[Mapping[str, Any]]) -> dict[str, Any]:

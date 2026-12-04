@@ -27,7 +27,7 @@ Le script est idempotent. Il :
 
 1. crée `ci/.env` depuis `ci/.env.example` et génère les mots de passe (Jenkins, SonarQube, base SonarQube) ;
 2. démarre SonarQube et sa base PostgreSQL ;
-3. configure SonarQube par son API : mot de passe admin, projet `urban-mobility`, Quality Gate, webhook vers Jenkins, token d'analyse limité au projet (écrit dans `ci/.env`) ;
+3. configure SonarQube par son API : mot de passe admin, projet `urban-mobility`, Quality Gate, webhook vers Jenkins, token d'analyse limité au projet (écrit dans `ci/.env`). SonarQube refuse par défaut les webhooks vers des adresses privées ; seul le sous-réseau Docker de la CI (où tourne Jenkins) est autorisé (`sonar.validateWebhooks.allowedAddresses`) ;
 4. construit l'image Jenkins et la démarre.
 
 | Service | URL | Identifiants |

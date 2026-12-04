@@ -174,7 +174,21 @@ def configure_quality_gate(sonar: Sonar) -> None:
     log(f"Quality Gate « {GATE_NAME} » : {len(GATE_CONDITIONS)} conditions, appliqué au projet")
 
 
+def ci_network_cidr() -> str:
+    out = subprocess.run(["docker", "network", "inspect", "urban-mobility-ci_default", "-f",
+                          "{{range .IPAM.Config}}{{.Subnet}}{{end}}"],
+                         check=True, capture_output=True, text=True).stdout.strip()
+    if not out:
+        sys.exit("Réseau Docker urban-mobility-ci_default introuvable")
+    return out
+
+
 def configure_webhook(sonar: Sonar) -> None:
+    # SonarQube refuse par défaut les webhooks vers des adresses privées : on autorise
+    # uniquement le réseau Docker de la CI, où se trouve Jenkins.
+    cidr = ci_network_cidr()
+    sonar.call("POST", "/api/settings/set", key="sonar.validateWebhooks.allowedAddresses", values=cidr)
+    log(f"webhooks autorisés vers le réseau CI {cidr}")
     hooks = sonar.call("GET", "/api/webhooks/list").get("webhooks", [])
     if not any(h["url"] == WEBHOOK_URL for h in hooks):
         sonar.call("POST", "/api/webhooks/create", name="jenkins", url=WEBHOOK_URL)
@@ -210,7 +224,7 @@ def main() -> None:
     configure_webhook(sonar)
     configure_token(sonar, env)
 
-    compose("up", "-d", "--build", "--force-recreate", "jenkins")
+    compose("up", "-d", "--build", "jenkins")  # recréé seulement si la config (token) change
     wait_for(f"{JENKINS_URL}/login", lambda s, p: s == 200, "Jenkins", timeout_s=300)
     log(f"Jenkins   : {JENKINS_URL}  (utilisateur {read_env().get('JENKINS_ADMIN_USER', 'admin')}, mot de passe dans ci/.env)")
     log(f"SonarQube : {SONAR_URL}  (admin, mot de passe dans ci/.env)")

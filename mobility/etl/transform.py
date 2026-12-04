@@ -7,6 +7,7 @@ enregistré avec chaque exécution dans ``ingestion_runs``.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -62,7 +63,7 @@ def _to_bool(value: Any) -> bool:
     """Interprète les booléens GBFS (bool, 0/1 ou chaîne). Valeur absente -> False."""
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)) and value == value:
+    if isinstance(value, (int, float)) and not rules.is_missing(value):
         return bool(value)
     if isinstance(value, str):
         return value.strip().lower() in {"true", "1", "yes"}
@@ -77,7 +78,7 @@ def _parse_epoch(value: Any, now: datetime) -> datetime | None:
         seconds = float(value)
     except (TypeError, ValueError):
         return None
-    if seconds != seconds or seconds <= 0:
+    if math.isnan(seconds) or seconds <= 0:
         return None
     try:
         parsed = datetime.fromtimestamp(seconds, tz=timezone.utc)
