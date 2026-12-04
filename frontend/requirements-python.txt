@@ -1,5 +1,2 @@
-streamlit>=1.40,<2.0
-pandas>=2.2,<3.0
-plotly>=5.24,<7.0
-folium>=0.19,<1.0
-streamlit-folium>=0.24,<1.0
+# Conservé pour compatibilité avec le starter kit : voir requirements/dashboard.txt.
+-r ../requirements/dashboard.txt

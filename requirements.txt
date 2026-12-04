@@ -1,3 +1,3 @@
-requests>=2.32,<3.0
-python-dotenv>=1.0,<2.0
-pytest>=8.0,<9.0
+# Point d'entrée historique du starter kit : installe l'environnement de développement complet.
+# Les dépendances par composant sont dans requirements/ (base, api, etl, dashboard, dev).
+-r requirements/dev.txt

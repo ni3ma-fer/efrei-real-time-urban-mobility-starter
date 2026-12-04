@@ -1,0 +1,9 @@
+# Dépendances communes au pipeline ETL et à l'API (package `mobility`).
+requests>=2.32,<3.0
+python-dotenv>=1.0,<2.0
+pandas>=2.2,<3.0
+SQLAlchemy>=2.0,<3.0
+psycopg[binary]>=3.2,<4.0
+cassandra-driver>=3.29,<4.0
+# Le driver Cassandra importe `asyncore`, retiré de Python 3.12 : ce backport le restaure.
+pyasyncore>=1.0,<2.0; python_version >= "3.12"

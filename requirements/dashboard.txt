@@ -1,0 +1,7 @@
+# Image `mobility-dashboard` : tableau de bord métier Streamlit (consomme uniquement l'API).
+requests>=2.32,<3.0
+pandas>=2.2,<3.0
+streamlit>=1.40,<2.0
+plotly>=5.24,<7.0
+folium>=0.19,<1.0
+streamlit-folium>=0.24,<1.0

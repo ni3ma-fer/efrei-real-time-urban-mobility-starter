@@ -1,9 +1,10 @@
 # Stockage des données
 
-Deux technologies sont attendues dans le projet :
-- PostgreSQL : données courantes, référentiels et/ou données relationnelles ;
-- Cassandra : historisation des snapshots et requêtes temporelles adaptées au modèle NoSQL.
+| Fichier | Contenu |
+|---|---|
+| [`postgres/schema.sql`](postgres/schema.sql) | tables PostgreSQL (état courant, référentiel, agrégats, météo, journal des ingestions) |
+| [`cassandra/schema.cql`](cassandra/schema.cql) | keyspace RF=3 et tables d'historique Cassandra |
 
-Vous devez proposer les schémas, expliquer les clés de partition/clustering Cassandra et documenter le mécanisme d'alimentation des deux bases.
+Ces fichiers sont générés depuis le code (`mobility/storage/`) par `python scripts/export_schemas.py`. Les tables sont créées automatiquement au démarrage de l'API et de l'ETL.
 
-Il ne s'agit pas d'une réplication native PostgreSQL-Cassandra : la synchronisation doit être gérée explicitement par le pipeline ou par un mécanisme applicatif.
+Rôle de chaque base, clés de partition/clustering et alimentation : [docs/stockage.md](../docs/stockage.md).

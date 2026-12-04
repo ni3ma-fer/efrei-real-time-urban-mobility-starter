@@ -1,0 +1,2 @@
+# Image `mobility-etl` : collecte Dott GBFS + Open-Meteo, chargement PostgreSQL et Cassandra.
+-r base.txt
