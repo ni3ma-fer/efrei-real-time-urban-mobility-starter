@@ -164,3 +164,5 @@ Depuis le PC, avec l'IP de la VM (`multipass list`) :
 |---|---|
 | Dashboard | `http://<IP>:30501` |
 | API (Swagger) | `http://<IP>:30080/docs` |
+| Grafana (supervision) | `http://<IP>:30300` ([monitoring.md](monitoring.md)) |
+| Prometheus | `http://<IP>:30090` |

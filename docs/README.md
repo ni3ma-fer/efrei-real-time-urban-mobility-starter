@@ -10,6 +10,8 @@
 | [dashboard.md](dashboard.md) | dashboard Streamlit : KPI, graphiques, carte, filtres, actualisation, couleurs |
 | [ci-cd.md](ci-cd.md) | Jenkins, SonarQube, Quality Gate, étapes du pipeline, tags Docker, credentials |
 | [kubernetes.md](kubernetes.md) | VM K3s, manifests, déploiement et vérification |
+| [cassandra.md](cassandra.md) | Cassandra sur K3s : topologie, RF=3, RF vs niveau de cohérence, 5 scénarios ONE/QUORUM/ALL exécutés |
+| [monitoring.md](monitoring.md) | Prometheus, Grafana, alertes, dashboard métier vs supervision technique |
 | [rollback.md](rollback.md) | rollback automatique, manuel (Jenkins, VM), `kubectl rollout undo`, tests réels |
 | [configuration.md](configuration.md) | variables d'environnement |
 | [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |

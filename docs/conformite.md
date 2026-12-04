@@ -62,8 +62,8 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 | §5.5 Jenkins (checkout → vérification) | ✅ 9 étapes en vert jusqu'au cluster K3s, déclenchement automatique (build #7, [ci-cd.md](ci-cd.md#premier-pipeline-complet-jusquau-cluster)) |
 | §5.6 Dockerfiles API/ETL/dashboard | ✅ `docker/`, testés via docker-compose · publiés sur Docker Hub par Jenkins (`naimfer/mobility-*:1.0.0-<commit>`) |
 | §5.7 Kubernetes (VM K3s) | ✅ VM Multipass + K3s ; Deployments/Services/probes/ressources, ConfigMap, Secret hors Git, StatefulSets, CronJob ([kubernetes.md](kubernetes.md)) |
-| §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | 🟡 StatefulSet 3 nœuds, keyspace RF=3 vérifié ; scénarios de panne ⬜ |
-| §5.9 Prometheus / Grafana | 🟡 métriques applicatives exposées sur `/metrics` ; déploiement ⬜ |
+| §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | ✅ StatefulSet 3 nœuds, volume par pod, service headless, keyspace `NetworkTopologyStrategy` RF=3, topologie vérifiée (`nodetool status`, `describecluster`, `getendpoints`), RF vs CL expliqué ; 5 scénarios exécutés et commentés le 04/12/2026 ([cassandra.md](cassandra.md), [journal](preuves/cassandra-scenarios-2026-12-04.log)) |
+| §5.9 Prometheus / Grafana | ✅ Prometheus + kube-state-metrics + node-exporter + cAdvisor sur K3s, 10 règles d'alerte, dashboard Grafana provisionné depuis Git (pod indisponible, nœud Cassandra injoignable, ressources), différence métier / technique expliquée ([monitoring.md](monitoring.md)) |
 
 ## §6 Exigences transverses
 

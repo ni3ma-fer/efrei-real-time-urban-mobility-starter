@@ -40,7 +40,7 @@ pytest --cov                                         # échoue sous 80 % de couv
 | [`ci/`](ci) | Jenkins et SonarQube (Docker, configuration as code) ; pipeline : [`Jenkinsfile`](Jenkinsfile) |
 | [`database/`](database) | schémas PostgreSQL et Cassandra exportés |
 | [`k8s/`](k8s) | manifests Kubernetes |
-| [`monitoring/`](monitoring) | Prometheus et Grafana |
+| [`monitoring/`](monitoring) | correspondance indicateurs attendus / dashboard (manifests dans [`k8s/monitoring/`](k8s/monitoring)) |
 | [`docs/`](docs) | documentation détaillée |
 
 ## Documentation
@@ -52,6 +52,8 @@ pytest --cov                                         # échoue sous 80 % de couv
 - [Dashboard](docs/dashboard.md) : KPI, graphiques, carte, filtres, cas d'usage batterie < 20 %
 - [CI/CD](docs/ci-cd.md) : Jenkins, SonarQube, Quality Gate, publication Docker Hub
 - [Kubernetes](docs/kubernetes.md) : VM K3s, accès de Jenkins
+- [Cassandra : réplication et cohérence](docs/cassandra.md) : RF=3, scénarios ONE/QUORUM/ALL
+- [Supervision](docs/monitoring.md) : Prometheus, Grafana, alertes
 - [Rollback](docs/rollback.md) : retour à une release précédente, automatique ou manuel, et tests réels
 - [Configuration](docs/configuration.md) : variables d'environnement
 - [Tests et qualité](docs/tests-qualite.md)
