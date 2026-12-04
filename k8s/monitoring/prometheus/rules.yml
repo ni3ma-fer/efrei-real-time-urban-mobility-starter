@@ -1,0 +1,75 @@
+# Règles d'alerte, visibles dans Prometheus (onglet Alerts) et dans le dashboard Grafana.
+groups:
+  - name: urban-mobility
+    rules:
+      - alert: PodNonPret
+        expr: |
+          sum by (namespace, pod) (kube_pod_status_ready{namespace=~"urban-mobility|monitoring", condition="true"}) == 0
+          and on (namespace, pod)
+          sum by (namespace, pod) (kube_pod_status_phase{phase=~"Running|Pending"}) == 1
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} non prêt depuis 2 min"
+
+      - alert: CassandraNoeudInjoignable
+        expr: kube_statefulset_status_replicas_ready{namespace="urban-mobility", statefulset="cassandra"} < 3
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} nœud(s) Cassandra prêt(s) sur 3"
+
+      - alert: CassandraNoeudVuDownParApi
+        expr: min by (address) (mobility_cassandra_node_up) == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Le driver de l'API voit le nœud Cassandra {{ $labels.address }} hors service"
+
+      - alert: ApiIndisponible
+        expr: kube_deployment_status_replicas_available{namespace="urban-mobility", deployment="api"} < 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Aucun pod API disponible"
+
+      - alert: PostgresInjoignable
+        expr: max(mobility_postgres_up) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "PostgreSQL ne répond pas à l'API"
+
+      - alert: IngestionEnRetard
+        expr: max(mobility_last_ingestion_age_seconds) > 900
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Dernier snapshot vieux de {{ $value | humanizeDuration }} (collecte toutes les 5 min)"
+
+      - alert: RedemarragesFrequents
+        expr: increase(kube_pod_container_status_restarts_total{namespace="urban-mobility"}[30m]) > 2
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.pod }} a redémarré {{ $value | printf \"%.0f\" }} fois en 30 min"
+
+      - alert: MemoireNoeudSaturee
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.90
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Mémoire du nœud {{ $labels.node }} utilisée à {{ $value | humanizePercentage }}"
+
+      - alert: CpuNoeudSature
+        expr: 1 - avg by (node) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.90
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU du nœud {{ $labels.node }} à {{ $value | humanizePercentage }}"
+
+      - alert: DisqueNoeudPresquePlein
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Disque / du nœud {{ $labels.node }} rempli à {{ $value | humanizePercentage }}"

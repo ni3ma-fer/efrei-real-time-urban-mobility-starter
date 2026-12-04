@@ -49,11 +49,28 @@ for d in api dashboard; do
   kubectl -n "$NS" annotate "deployment/$d" kubernetes.io/change-cause="release $TAG" --overwrite >/dev/null
 done
 
+# 3 bis. Supervision (Prometheus, Grafana) : namespace monitoring. Les releases antérieures
+#    au monitoring n'ont pas ce dossier ; un rollback vers elles laisse la supervision en place.
+if [[ -d "$RELEASE_DIR/monitoring" ]]; then
+  kubectl apply -f "$RELEASE_DIR/monitoring/namespace.yaml"
+  if ! kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+    kubectl -n monitoring create secret generic grafana-admin       --from-literal=admin-password="$(openssl rand -hex 16)"
+    log "Secret grafana-admin créé"
+  fi
+  log "Déploiement de la supervision"
+  kubectl apply -k "$RELEASE_DIR/monitoring"
+fi
+
 # 4. Attente : bases d'abord (Cassandra démarre ses nœuds un par un), puis l'application.
 kubectl -n "$NS" rollout status statefulset/postgres --timeout=300s
 kubectl -n "$NS" rollout status statefulset/cassandra --timeout=900s
 kubectl -n "$NS" rollout status deployment/api --timeout=300s
 kubectl -n "$NS" rollout status deployment/dashboard --timeout=300s
+if [[ -d "$RELEASE_DIR/monitoring" ]]; then
+  for d in kube-state-metrics prometheus grafana; do
+    kubectl -n monitoring rollout status "deployment/$d" --timeout=300s
+  done
+fi
 
 # 5. Journal des releases (utilisé par rollback.sh) et scripts d'exploitation à jour
 #    dans ~/urban-mobility/bin (rollback.sh, verify-release.sh).

@@ -8,6 +8,8 @@ TAG="${1:?usage: verify-release.sh <tag>}"
 NS=urban-mobility
 API=http://127.0.0.1:30080
 DASHBOARD=http://127.0.0.1:30501
+PROMETHEUS=http://127.0.0.1:30090
+GRAFANA=http://127.0.0.1:30300
 
 ok()   { echo "  OK   $*"; }
 fail() { echo "  ÉCHEC $*" >&2; exit 1; }
@@ -61,5 +63,17 @@ ok "dernière ingestion réussie, $total véhicules"
 # 5. Dashboard.
 curl -fsS -o /dev/null "$DASHBOARD/_stcore/health" || fail "dashboard injoignable"
 ok "dashboard $DASHBOARD"
+
+# 6. Supervision : Prometheus prêt et ses cibles collectées, Grafana en ligne.
+if kubectl get namespace monitoring >/dev/null 2>&1; then
+  curl -fsS -o /dev/null "$PROMETHEUS/-/ready" || fail "Prometheus non prêt"
+  targets=$(curl -fsS "$PROMETHEUS/api/v1/targets?state=active")
+  up_count=$(grep -o '"health":"up"' <<<"$targets" | wc -l)
+  down_count=$(grep -o '"health":"down"' <<<"$targets" | wc -l)
+  [[ "$up_count" -gt 0 && "$down_count" -eq 0 ]] || fail "Prometheus : $up_count cible(s) up, $down_count down"
+  ok "Prometheus $PROMETHEUS : $up_count cibles collectées, aucune en échec"
+  curl -fsS "$GRAFANA/api/health" | grep -q '"database": *"ok"' || fail "Grafana injoignable"
+  ok "Grafana $GRAFANA"
+fi
 
 echo "Release $TAG vérifiée."

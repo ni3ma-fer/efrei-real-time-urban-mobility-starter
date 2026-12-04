@@ -6,6 +6,6 @@ source "$(dirname "$0")/remote.sh"
 : "${IMAGE_TAG:?IMAGE_TAG non défini}"
 
 echo "Copie de la release ${IMAGE_TAG} vers ${REMOTE}:${RELEASE_DIR}"
-tar -C k8s -czf - base scripts | remote "mkdir -p ${RELEASE_DIR} && tar -C ${RELEASE_DIR} -xzf -"
+tar -C k8s -czf - base scripts monitoring | remote "mkdir -p ${RELEASE_DIR} && tar -C ${RELEASE_DIR} -xzf -"
 
 remote "bash ${RELEASE_DIR}/scripts/deploy-release.sh ${IMAGE_TAG} ${REGISTRY:-naimfer}"
