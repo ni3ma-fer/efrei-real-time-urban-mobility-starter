@@ -63,17 +63,20 @@ spec:
           startupProbe:
             httpGet: {path: /api/health/live, port: http}
             periodSeconds: 5
+            timeoutSeconds: 5
             failureThreshold: 30
           # Prêt = PostgreSQL joignable (503 sinon) ; vivant = processus qui répond.
           readinessProbe:
             httpGet: {path: /api/health, port: http}
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 3
           livenessProbe:
             httpGet: {path: /api/health/live, port: http}
             initialDelaySeconds: 15
             periodSeconds: 20
+            timeoutSeconds: 5
             failureThreshold: 3
           resources:
             requests: {cpu: 100m, memory: 192Mi}

@@ -56,10 +56,12 @@ spec:
             httpGet: {path: /_stcore/health, port: http}
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: {path: /_stcore/health, port: http}
             initialDelaySeconds: 30
             periodSeconds: 20
+            timeoutSeconds: 5
             failureThreshold: 3
           resources:
             requests: {cpu: 100m, memory: 256Mi}
