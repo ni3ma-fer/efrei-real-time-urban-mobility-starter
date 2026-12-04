@@ -123,6 +123,32 @@ Défini par [`ci/bootstrap.py`](../ci/bootstrap.py) et appliqué par défaut au 
 
 Les conditions portent aussi sur le code global : la version Community n'analyse qu'une branche, et le premier build n'a pas de « nouveau code ».
 
+## Résultats (04/12/2026)
+
+Build #4, commit `3a186d1` : **SUCCESS** en 6 min (dont 4 min de build Docker).
+
+| Mesure SonarQube | Valeur | Seuil |
+|---|---|---|
+| Couverture | 98,5 % | ≥ 80 % |
+| Lignes dupliquées | 0,0 % | ≤ 3 % |
+| Bugs / vulnérabilités / code smells | 0 / 0 / 0 | note A |
+| Tests | 205 | |
+| Lignes de code | 2 712 | |
+
+Images publiées : `naimfer/mobility-api`, `naimfer/mobility-etl`, `naimfer/mobility-dashboard`, tags `1.0.0-3a186d1` et `latest`.
+
+### Le Quality Gate bloque réellement
+
+À la première analyse (build #3), SonarQube a relevé 9 défauts de fiabilité : des tests de NaN écrits `x != x` (règle `python:S1764`) et une fermeture de ressource après `yield` non protégée (`python:S9152`). Note de fiabilité C, Quality Gate **ERROR** : le pipeline s'est arrêté avant le build Docker, rien n'a été publié. Les défauts ont été corrigés (commit `3a186d1` : `rules.is_missing`, `try/finally`), et le build suivant est passé.
+
+### Incidents de mise en place
+
+| Symptôme | Cause | Correction |
+|---|---|---|
+| Rapport de couverture refusé par Jenkins (« duplicate element ») | trois racines de mesure : le paquet `api` apparaissait deux fois (`mobility/api`, `starter/api`) | couverture mesurée depuis la racine (`source = .`, `relative_files`) |
+| Étape Quality Gate bloquée en attente | SonarQube refuse les webhooks vers des adresses privées | sous-réseau Docker de la CI autorisé (`sonar.validateWebhooks.allowedAddresses`) |
+| Préparation en 3 min 30 | dépendances retéléchargées à chaque build | cache pip dans le volume Jenkins (40 s) |
+
 ## Exploitation
 
 ```bash
