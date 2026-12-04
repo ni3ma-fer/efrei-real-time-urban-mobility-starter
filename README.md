@@ -52,6 +52,7 @@ pytest --cov                                         # échoue sous 80 % de couv
 - [Dashboard](docs/dashboard.md) : KPI, graphiques, carte, filtres, cas d'usage batterie < 20 %
 - [CI/CD](docs/ci-cd.md) : Jenkins, SonarQube, Quality Gate, publication Docker Hub
 - [Kubernetes](docs/kubernetes.md) : VM K3s, accès de Jenkins
+- [Rollback](docs/rollback.md) : retour à une release précédente, automatique ou manuel, et tests réels
 - [Configuration](docs/configuration.md) : variables d'environnement
 - [Tests et qualité](docs/tests-qualite.md)
 - [Conformité au cahier des charges](docs/conformite.md) : état de chaque exigence

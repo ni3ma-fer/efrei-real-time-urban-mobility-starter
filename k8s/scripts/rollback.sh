@@ -4,7 +4,8 @@
 #   bash ~/urban-mobility/bin/rollback.sh                 # release précédente
 #   bash ~/urban-mobility/bin/rollback.sh 1.0.0-c7331c0   # release précise
 #   bash ~/urban-mobility/bin/rollback.sh previous <tag>  # précédente, en écartant <tag>
-#                                                          # (utilisé par Jenkins après un échec)
+#                                                          # (utilisé par Jenkins après un échec :
+#                                                          #  <tag> est inscrit dans failed-releases.log)
 #
 # Un rollback redéploie la release cible avec SES propres manifests (dossier conservé
 # sur la VM) et SES images (tag immuable sur Docker Hub), puis la vérifie.
@@ -15,13 +16,21 @@ NS=urban-mobility
 TARGET="${1:-previous}"
 EXCLUDE="${2:-$(cat "$HOME_DIR/current" 2>/dev/null || true)}"
 REGISTRY="${REGISTRY:-naimfer}"
+# Releases en échec : déployées (donc dans releases.log) mais refusées à la vérification.
+# « previous » ne les choisit jamais ; un tag explicite reste possible.
+FAILED_LOG="$HOME_DIR/failed-releases.log"
 
 log() { echo "[rollback $(date +%H:%M:%S)] $*"; }
 fail() { echo "[rollback] ÉCHEC : $*" >&2; exit 1; }
 
+if [[ -n "${2:-}" ]]; then
+  echo "$2" >> "$FAILED_LOG"
+fi
+
 if [[ "$TARGET" == "previous" ]]; then
-  # Dernière release déployée avec succès, différente de celle à écarter.
-  TARGET=$(awk '{print $2}' "$HOME_DIR/releases.log" 2>/dev/null | grep -vxF "${EXCLUDE:-}" | tail -n 1 || true)
+  # Dernière release déployée, ni écartée maintenant, ni en échec par le passé.
+  TARGET=$(awk '{print $2}' "$HOME_DIR/releases.log" 2>/dev/null \
+    | grep -vxF -f <(printf '%s\n' "${EXCLUDE:-}"; cat "$FAILED_LOG" 2>/dev/null) | tail -n 1 || true)
   [[ -n "$TARGET" ]] || fail "aucune release précédente dans $HOME_DIR/releases.log"
 fi
 

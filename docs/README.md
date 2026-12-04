@@ -10,6 +10,7 @@
 | [dashboard.md](dashboard.md) | dashboard Streamlit : KPI, graphiques, carte, filtres, actualisation, couleurs |
 | [ci-cd.md](ci-cd.md) | Jenkins, SonarQube, Quality Gate, étapes du pipeline, tags Docker, credentials |
 | [kubernetes.md](kubernetes.md) | VM K3s, manifests, déploiement et vérification |
+| [rollback.md](rollback.md) | rollback automatique, manuel (Jenkins, VM), `kubectl rollout undo`, tests réels |
 | [configuration.md](configuration.md) | variables d'environnement |
 | [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |
 | [conformite.md](conformite.md) | suivi de chaque exigence du cahier des charges |

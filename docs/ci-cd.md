@@ -173,6 +173,12 @@ Release 1.0.0-c7331c0 vérifiée.
 | Rapport de couverture refusé par Jenkins (« duplicate element ») | trois racines de mesure : le paquet `api` apparaissait deux fois (`mobility/api`, `starter/api`) | couverture mesurée depuis la racine (`source = .`, `relative_files`) |
 | Étape Quality Gate bloquée en attente | SonarQube refuse les webhooks vers des adresses privées | sous-réseau Docker de la CI autorisé (`sonar.validateWebhooks.allowedAddresses`) |
 | Préparation en 3 min 30 | dépendances retéléchargées à chaque build | cache pip dans le volume Jenkins (40 s) |
+| Job `urban-mobility-rollback` absent de l'interface après redémarrage | `config.xml` écrit par Job DSL mais job non chargé en mémoire | rechargement de la configuration (`Manage Jenkins → Reload Configuration from Disk`, ou `POST /reload`) |
+| Build #9 rouge, rollback automatique déclenché | VM saturée pendant le déploiement : sondes PostgreSQL expirées (1 s), PostgreSQL redémarré, ETL de vérification hors délai | délais des sondes portés à 5–10 s (commit `6a3de9d`) ; détail dans [rollback.md](rollback.md#1-incident-réel--rollback-automatique-au-build-9) |
+
+## Rollback
+
+Un échec du déploiement ou de la vérification déclenche un rollback automatique vers la dernière release saine (bloc `post { failure }`). Le job `urban-mobility-rollback` permet un retour manuel vers n'importe quelle release. Procédures et tests réels : [rollback.md](rollback.md).
 
 ## Exploitation
 

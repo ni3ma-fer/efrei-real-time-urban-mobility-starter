@@ -70,5 +70,6 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 | Exigence | État | Preuve |
 |---|---|---|
 | Aucun secret dans Git / images | ✅ | `.env` ignoré, `.dockerignore`, mot de passe via variable d'environnement uniquement |
-| Résilience : erreurs, health checks, persistance | 🟡 | applicatif ✅ ; probes et volumes K8s ⬜ |
+| Résilience : erreurs, health checks, persistance | ✅ | applicatif ; probes startup/readiness/liveness, volumes persistants, `maxUnavailable: 0`, PDB Cassandra ([kubernetes.md](kubernetes.md)) |
+| Rollback documenté et testé (§7) | ✅ | automatique (post failure Jenkins) et manuel (job `urban-mobility-rollback`, script VM) ; 3 rollbacks réels dont 1 sans aucune requête en échec ([rollback.md](rollback.md#tests-réels)) |
 | Reproductibilité | 🟡 | `docker compose up` documenté ; procédure complète ⬜ |
