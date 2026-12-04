@@ -16,5 +16,6 @@
 | [configuration.md](configuration.md) | variables d'environnement |
 | [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |
 | [conformite.md](conformite.md) | suivi de chaque exigence du cahier des charges |
+| [rapport-captures.pdf](rapport-captures.pdf) | rapport PDF : la plateforme en captures commentées (dashboard, API, Jenkins, SonarQube, Docker Hub, K3s, Cassandra, Grafana), relevés du 04/12/2026 |
 
 `architecture.png` est le schéma conceptuel fourni avec le starter kit ; l'architecture réellement implémentée est dans [architecture.md](architecture.md).

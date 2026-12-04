@@ -240,6 +240,7 @@ Relancer, dans cet ordre :
 - [Configuration](docs/configuration.md) : variables d'environnement
 - [Tests et qualité](docs/tests-qualite.md)
 - [Conformité au cahier des charges](docs/conformite.md) : état de chaque exigence
+- [Rapport en captures commentées (PDF)](docs/rapport-captures.pdf) : la plateforme en fonctionnement, composant par composant
 
 ## Sécurité
 
