@@ -1,27 +1,14 @@
-# Documentation du projet
+# Documentation
 
-Le fichier `architecture.png` présente une vue conceptuelle de l'architecture cible.
+| Document | Contenu |
+|---|---|
+| [architecture.md](architecture.md) | schéma d'ensemble, composants, environnement de déploiement, organisation du dépôt |
+| [data-pipeline.md](data-pipeline.md) | sources et structure réelle, gestion des erreurs, règles de nettoyage, règles métier, stratégie d'alimentation |
+| [stockage.md](stockage.md) | rôle de PostgreSQL et de Cassandra, schémas, clés de partition/clustering, cohérence |
+| [api.md](api.md) | Swagger / OpenAPI, endpoints, filtres, codes d'erreur, métriques Prometheus |
+| [openapi.json](openapi.json) | spécification OpenAPI 3.1 exportée |
+| [configuration.md](configuration.md) | variables d'environnement |
+| [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |
+| [conformite.md](conformite.md) | suivi de chaque exigence du cahier des charges |
 
-L'architecture commune comprend :
-
-- Les sources de données Dott GBFS et Open-Meteo ;
-- Le pipeline Data Engineering avec Python et Pandas ;
-- Le stockage PostgreSQL et Cassandra ;
-- Le backend FastAPI ;
-- Les tests et la qualité logicielle ;
-- La chaîne CI/CD ;
-- Docker et Kubernetes ;
-- Prometheus et Grafana.
-
-## Choix du dashboard
-
-Deux technologies sont autorisées :
-
-1. Python : Streamlit, Pandas, Plotly et Folium ou PyDeck.
-2. JavaScript : React, JavaScript, Recharts et React Leaflet.
-
-Vous choisissez une seule option.
-
-Les deux interfaces consomment le même backend FastAPI et doivent respecter les mêmes exigences fonctionnelles.
-
-L'architecture est indicative. Vous devez documenter vos choix techniques et les flux de données réellement implémentés.
+`architecture.png` est le schéma conceptuel fourni avec le starter kit ; l'architecture réellement implémentée est dans [architecture.md](architecture.md).

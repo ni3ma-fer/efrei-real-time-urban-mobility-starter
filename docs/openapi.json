@@ -1,0 +1,2775 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Urban Mobility Intelligence API",
+    "summary": "Supervision temps réel de la flotte Dott à Paris",
+    "description": "\nAPI de la plateforme **Real-Time Urban Mobility Intelligence** : supervision des vélos\nélectriques Dott à Paris, enrichie de la météo Open-Meteo.\n\nLes données sont rafraîchies toutes les **5 minutes** par le pipeline ETL :\nl'état courant est lu dans PostgreSQL, l'historique détaillé dans Cassandra.\n\n### Règles métier\n\n| Niveau de batterie | Seuil | Couleur dashboard |\n|---|---|---|\n| `critical` | < 20 % | rouge |\n| `low` | 20 % à < 40 % | orange |\n| `ok` | ≥ 40 % | vert |\n| `unknown` | batterie absente ou invalide | gris |\n\nUn véhicule est **disponible** s'il n'est ni désactivé ni réservé. Cette règle est une\nestimation tirée des indicateurs GBFS, pas une garantie de disponibilité commerciale.\n\n### Filtres\n\n`/api/vehicles`, `/api/kpis` et `/api/stats/*` acceptent les mêmes filtres, combinés\nen ET logique. Les paramètres de liste se répètent :\n`?battery_level=critical&battery_level=low`.\n\n### Erreurs\n\nToutes les erreurs ont la forme `{\"detail\": \"message\"}` : **404** ressource absente,\n**422** paramètre invalide, **503** base de données indisponible.\n",
+    "contact": {
+      "name": "Dépôt GitHub du projet",
+      "url": "https://github.com/ni3ma-fer/efrei-real-time-urban-mobility-starter"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Informations sur l'API",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness : le processus répond",
+        "description": "Utilisé par la ``livenessProbe`` Kubernetes : ne dépend d'aucune base.",
+        "operationId": "live_api_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Live Api Health Live Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness : état des dépendances",
+        "description": "État global. Renvoie **503** si PostgreSQL est injoignable (``readinessProbe``).\n\nCassandra n'est pas bloquant : s'il est indisponible, le statut passe à\n``degraded`` mais l'API reste servie (seul l'historique détaillé manque).",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL injoignable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicles": {
+      "get": {
+        "tags": [
+          "vehicles"
+        ],
+        "summary": "Liste filtrée des véhicules (état courant)",
+        "description": "Véhicules du dernier snapshot. Tous les filtres sont combinés (ET logique).",
+        "operationId": "list_vehicles_api_vehicles_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "description": "Taille de page",
+              "default": 1000,
+              "title": "Limit"
+            },
+            "description": "Taille de page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Décalage de pagination",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Décalage de pagination"
+          },
+          {
+            "name": "min_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie minimale (%)",
+              "title": "Min Battery"
+            },
+            "description": "Batterie minimale (%)"
+          },
+          {
+            "name": "max_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie maximale (%)",
+              "title": "Max Battery"
+            },
+            "description": "Batterie maximale (%)"
+          },
+          {
+            "name": "min_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie minimale (km)",
+              "title": "Min Range Km"
+            },
+            "description": "Autonomie minimale (km)"
+          },
+          {
+            "name": "max_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie maximale (km)",
+              "title": "Max Range Km"
+            },
+            "description": "Autonomie maximale (km)"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = disponibles uniquement",
+              "title": "Available"
+            },
+            "description": "true = disponibles uniquement"
+          },
+          {
+            "name": "vehicle_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type(s) de véhicule",
+              "title": "Vehicle Type"
+            },
+            "description": "Type(s) de véhicule"
+          },
+          {
+            "name": "battery_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "critical | low | ok | unknown",
+              "title": "Battery Level"
+            },
+            "description": "critical | low | ok | unknown"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "available | reserved | disabled",
+              "title": "Status"
+            },
+            "description": "available | reserved | disabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicles/critical": {
+      "get": {
+        "tags": [
+          "vehicles"
+        ],
+        "summary": "Cas d'usage : véhicules dont la batterie est inférieure à 20 %",
+        "description": "Raccourci pour l'équipe terrain : équivalent de ``/api/vehicles?battery_level=critical``.",
+        "operationId": "critical_vehicles_api_vehicles_critical_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 10000,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicles/{bike_id}": {
+      "get": {
+        "tags": [
+          "vehicles"
+        ],
+        "summary": "Fiche de détail d'un véhicule",
+        "description": "État courant (PostgreSQL) + derniers snapshots du véhicule (Cassandra).",
+        "operationId": "vehicle_detail_api_vehicles__bike_id__get",
+        "parameters": [
+          {
+            "name": "bike_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bike Id"
+            }
+          },
+          {
+            "name": "history_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 0,
+              "description": "Nb de snapshots d'historique",
+              "default": 48,
+              "title": "History Limit"
+            },
+            "description": "Nb de snapshots d'historique"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kpis": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Indicateurs clés de la flotte",
+        "description": "Total, disponibles, batterie moyenne, critiques (< 20 %), désactivés, réservés, autonomie moyenne.",
+        "operationId": "fleet_kpis_api_kpis_get",
+        "parameters": [
+          {
+            "name": "min_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie minimale (%)",
+              "title": "Min Battery"
+            },
+            "description": "Batterie minimale (%)"
+          },
+          {
+            "name": "max_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie maximale (%)",
+              "title": "Max Battery"
+            },
+            "description": "Batterie maximale (%)"
+          },
+          {
+            "name": "min_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie minimale (km)",
+              "title": "Min Range Km"
+            },
+            "description": "Autonomie minimale (km)"
+          },
+          {
+            "name": "max_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie maximale (km)",
+              "title": "Max Range Km"
+            },
+            "description": "Autonomie maximale (km)"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = disponibles uniquement",
+              "title": "Available"
+            },
+            "description": "true = disponibles uniquement"
+          },
+          {
+            "name": "vehicle_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type(s) de véhicule",
+              "title": "Vehicle Type"
+            },
+            "description": "Type(s) de véhicule"
+          },
+          {
+            "name": "battery_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "critical | low | ok | unknown",
+              "title": "Battery Level"
+            },
+            "description": "critical | low | ok | unknown"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "available | reserved | disabled",
+              "title": "Status"
+            },
+            "description": "available | reserved | disabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetKpis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/battery": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Répartition des niveaux de batterie",
+        "description": "Histogramme par tranche de 10 % et comptage par niveau (critique / faible / correct / inconnu).",
+        "operationId": "battery_stats_api_stats_battery_get",
+        "parameters": [
+          {
+            "name": "min_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie minimale (%)",
+              "title": "Min Battery"
+            },
+            "description": "Batterie minimale (%)"
+          },
+          {
+            "name": "max_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie maximale (%)",
+              "title": "Max Battery"
+            },
+            "description": "Batterie maximale (%)"
+          },
+          {
+            "name": "min_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie minimale (km)",
+              "title": "Min Range Km"
+            },
+            "description": "Autonomie minimale (km)"
+          },
+          {
+            "name": "max_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie maximale (km)",
+              "title": "Max Range Km"
+            },
+            "description": "Autonomie maximale (km)"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = disponibles uniquement",
+              "title": "Available"
+            },
+            "description": "true = disponibles uniquement"
+          },
+          {
+            "name": "vehicle_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type(s) de véhicule",
+              "title": "Vehicle Type"
+            },
+            "description": "Type(s) de véhicule"
+          },
+          {
+            "name": "battery_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "critical | low | ok | unknown",
+              "title": "Battery Level"
+            },
+            "description": "critical | low | ok | unknown"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "available | reserved | disabled",
+              "title": "Status"
+            },
+            "description": "available | reserved | disabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryDistribution"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/range": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Distribution des autonomies",
+        "description": "Nombre de véhicules par tranche de 10 km d'autonomie (la dernière tranche inclut 100 km et plus).",
+        "operationId": "range_stats_api_stats_range_get",
+        "parameters": [
+          {
+            "name": "min_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie minimale (%)",
+              "title": "Min Battery"
+            },
+            "description": "Batterie minimale (%)"
+          },
+          {
+            "name": "max_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie maximale (%)",
+              "title": "Max Battery"
+            },
+            "description": "Batterie maximale (%)"
+          },
+          {
+            "name": "min_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie minimale (km)",
+              "title": "Min Range Km"
+            },
+            "description": "Autonomie minimale (km)"
+          },
+          {
+            "name": "max_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie maximale (km)",
+              "title": "Max Range Km"
+            },
+            "description": "Autonomie maximale (km)"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = disponibles uniquement",
+              "title": "Available"
+            },
+            "description": "true = disponibles uniquement"
+          },
+          {
+            "name": "vehicle_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type(s) de véhicule",
+              "title": "Vehicle Type"
+            },
+            "description": "Type(s) de véhicule"
+          },
+          {
+            "name": "battery_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "critical | low | ok | unknown",
+              "title": "Battery Level"
+            },
+            "description": "critical | low | ok | unknown"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "available | reserved | disabled",
+              "title": "Status"
+            },
+            "description": "available | reserved | disabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RangeDistribution"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/status": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Répartition des statuts",
+        "description": "Répartition disponible / réservé / désactivé (la désactivation prime sur la réservation).",
+        "operationId": "status_stats_api_stats_status_get",
+        "parameters": [
+          {
+            "name": "min_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie minimale (%)",
+              "title": "Min Battery"
+            },
+            "description": "Batterie minimale (%)"
+          },
+          {
+            "name": "max_battery",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 100,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Batterie maximale (%)",
+              "title": "Max Battery"
+            },
+            "description": "Batterie maximale (%)"
+          },
+          {
+            "name": "min_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie minimale (km)",
+              "title": "Min Range Km"
+            },
+            "description": "Autonomie minimale (km)"
+          },
+          {
+            "name": "max_range_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Autonomie maximale (km)",
+              "title": "Max Range Km"
+            },
+            "description": "Autonomie maximale (km)"
+          },
+          {
+            "name": "available",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true = disponibles uniquement",
+              "title": "Available"
+            },
+            "description": "true = disponibles uniquement"
+          },
+          {
+            "name": "vehicle_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type(s) de véhicule",
+              "title": "Vehicle Type"
+            },
+            "description": "Type(s) de véhicule"
+          },
+          {
+            "name": "battery_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "critical | low | ok | unknown",
+              "title": "Battery Level"
+            },
+            "description": "critical | low | ok | unknown"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "available | reserved | disabled",
+              "title": "Status"
+            },
+            "description": "available | reserved | disabled"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatusCount"
+                  },
+                  "title": "Response Status Stats Api Stats Status Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/fleet": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Évolution des indicateurs de flotte",
+        "description": "Un point par snapshot ETL sur la période ``[start, end]``.\n\n``source=postgres`` (défaut) lit la table d'agrégats ; ``source=cassandra``\nlit la table ``fleet_snapshots_by_day`` (partition par jour).",
+        "operationId": "fleet_history_api_history_fleet_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Début (ISO 8601). Défaut : 24 h avant `end`",
+              "title": "Start"
+            },
+            "description": "Début (ISO 8601). Défaut : 24 h avant `end`"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Fin (ISO 8601). Défaut : maintenant",
+              "title": "End"
+            },
+            "description": "Fin (ISO 8601). Défaut : maintenant"
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "postgres",
+                "cassandra"
+              ],
+              "type": "string",
+              "description": "Stockage interrogé",
+              "default": "postgres",
+              "title": "Source"
+            },
+            "description": "Stockage interrogé"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 2000,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "min_battery doit être inférieur ou égal à max_battery."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL, ou Cassandra si source=cassandra, indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vehicle-types": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Types de véhicules (filtre)",
+        "description": "Types publiés par le flux GBFS ``vehicle_types`` ; alimente le filtre « type de véhicule ».",
+        "operationId": "vehicle_types_api_vehicle_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleType"
+                  },
+                  "type": "array",
+                  "title": "Response Vehicle Types Api Vehicle Types Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Base de données indisponible."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/weather/current": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Dernière observation météo à Paris",
+        "description": "Dernière mesure Open-Meteo enregistrée par l'ETL (heure convertie en UTC).",
+        "operationId": "current_weather_api_weather_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weather"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Base de données indisponible."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ingestions": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Dernières exécutions du pipeline",
+        "description": "Journal des collectes, de la plus récente à la plus ancienne : statut\n(``success`` / ``partial`` / ``failed``), durée et compteurs de qualité des données.",
+        "operationId": "ingestion_runs_api_ingestions_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IngestionRun"
+                  },
+                  "title": "Response Ingestion Runs Api Ingestions Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Base de données indisponible."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ingestions/latest": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Dernière ingestion réussie",
+        "description": "Dernière collecte réussie : sert à afficher la date de dernière mise à jour.",
+        "operationId": "latest_ingestion_api_ingestions_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestionRun"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL indisponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Base de données indisponible."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BatteryDistribution": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            },
+            "type": "array",
+            "title": "Buckets"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelCount"
+            },
+            "type": "array",
+            "title": "Levels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buckets",
+          "levels"
+        ],
+        "title": "BatteryDistribution"
+      },
+      "Bucket": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "min": {
+            "type": "integer",
+            "title": "Min"
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "min",
+          "max",
+          "count"
+        ],
+        "title": "Bucket"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Message d'erreur lisible"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "FleetHistory": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "postgres | cassandra"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/FleetHistoryPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "points"
+        ],
+        "title": "FleetHistory"
+      },
+      "FleetHistoryPoint": {
+        "properties": {
+          "snapshot_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Snapshot Ts"
+          },
+          "total_vehicles": {
+            "type": "integer",
+            "title": "Total Vehicles"
+          },
+          "available_vehicles": {
+            "type": "integer",
+            "title": "Available Vehicles"
+          },
+          "critical_vehicles": {
+            "type": "integer",
+            "title": "Critical Vehicles"
+          },
+          "disabled_vehicles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disabled Vehicles"
+          },
+          "reserved_vehicles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserved Vehicles"
+          },
+          "avg_battery_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Battery Pct"
+          },
+          "avg_range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Range Km"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_ts",
+          "total_vehicles",
+          "available_vehicles",
+          "critical_vehicles"
+        ],
+        "title": "FleetHistoryPoint"
+      },
+      "FleetKpis": {
+        "properties": {
+          "total_vehicles": {
+            "type": "integer",
+            "title": "Total Vehicles"
+          },
+          "available_vehicles": {
+            "type": "integer",
+            "title": "Available Vehicles"
+          },
+          "disabled_vehicles": {
+            "type": "integer",
+            "title": "Disabled Vehicles"
+          },
+          "reserved_vehicles": {
+            "type": "integer",
+            "title": "Reserved Vehicles"
+          },
+          "critical_vehicles": {
+            "type": "integer",
+            "title": "Critical Vehicles",
+            "description": "Batterie < 20 %"
+          },
+          "low_battery_vehicles": {
+            "type": "integer",
+            "title": "Low Battery Vehicles",
+            "description": "Batterie entre 20 et 40 %"
+          },
+          "ok_battery_vehicles": {
+            "type": "integer",
+            "title": "Ok Battery Vehicles",
+            "description": "Batterie >= 40 %"
+          },
+          "unknown_battery_vehicles": {
+            "type": "integer",
+            "title": "Unknown Battery Vehicles"
+          },
+          "avg_battery_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Battery Pct"
+          },
+          "avg_range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Range Km"
+          },
+          "availability_rate_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Availability Rate Pct"
+          },
+          "last_ingestion_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ingestion At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_vehicles",
+          "available_vehicles",
+          "disabled_vehicles",
+          "reserved_vehicles",
+          "critical_vehicles",
+          "low_battery_vehicles",
+          "ok_battery_vehicles",
+          "unknown_battery_vehicles",
+          "avg_battery_pct",
+          "avg_range_km",
+          "availability_rate_pct"
+        ],
+        "title": "FleetKpis",
+        "examples": [
+          {
+            "availability_rate_pct": 100.0,
+            "available_vehicles": 5030,
+            "avg_battery_pct": 53.6,
+            "avg_range_km": 39.3,
+            "critical_vehicles": 496,
+            "disabled_vehicles": 0,
+            "last_ingestion_at": "2026-12-04T09:41:56Z",
+            "low_battery_vehicles": 1251,
+            "ok_battery_vehicles": 3283,
+            "reserved_vehicles": 0,
+            "total_vehicles": 5030,
+            "unknown_battery_vehicles": 0
+          }
+        ]
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "ok | degraded | down"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "postgres": {
+            "type": "string",
+            "title": "Postgres",
+            "description": "ok | error"
+          },
+          "cassandra": {
+            "type": "string",
+            "title": "Cassandra",
+            "description": "ok | error | disabled"
+          },
+          "last_ingestion_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ingestion At"
+          },
+          "last_ingestion_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ingestion Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "postgres",
+          "cassandra"
+        ],
+        "title": "HealthResponse",
+        "examples": [
+          {
+            "cassandra": "ok",
+            "last_ingestion_at": "2026-12-04T09:41:56Z",
+            "last_ingestion_status": "success",
+            "postgres": "ok",
+            "status": "ok",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "IngestionRun": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "snapshot_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Ts"
+          },
+          "feed_last_updated": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feed Last Updated"
+          },
+          "vehicles_received": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicles Received"
+          },
+          "vehicles_loaded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicles Loaded"
+          },
+          "rejected_missing_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected Missing Id"
+          },
+          "rejected_duplicates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected Duplicates"
+          },
+          "rejected_coordinates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejected Coordinates"
+          },
+          "invalid_battery": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalid Battery"
+          },
+          "invalid_range": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalid Range"
+          },
+          "cassandra_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cassandra Rows"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "started_at"
+        ],
+        "title": "IngestionRun",
+        "examples": [
+          {
+            "cassandra_rows": 5030,
+            "duration_seconds": 2.4,
+            "feed_last_updated": "2026-12-04T09:41:10Z",
+            "finished_at": "2026-12-04T09:41:59Z",
+            "id": 2,
+            "invalid_battery": 0,
+            "invalid_range": 0,
+            "rejected_coordinates": 0,
+            "rejected_duplicates": 0,
+            "rejected_missing_id": 0,
+            "snapshot_ts": "2026-12-04T09:41:56Z",
+            "started_at": "2026-12-04T09:41:56Z",
+            "status": "success",
+            "vehicles_loaded": 5030,
+            "vehicles_received": 5030
+          }
+        ]
+      },
+      "LevelCount": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "count"
+        ],
+        "title": "LevelCount"
+      },
+      "RangeDistribution": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/Bucket"
+            },
+            "type": "array",
+            "title": "Buckets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "buckets"
+        ],
+        "title": "RangeDistribution"
+      },
+      "StatusCount": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "StatusCount"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Vehicle": {
+        "properties": {
+          "bike_id": {
+            "type": "string",
+            "title": "Bike Id"
+          },
+          "vehicle_type_id": {
+            "type": "string",
+            "title": "Vehicle Type Id"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "battery_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Pct",
+            "description": "Charge en % (0-100)"
+          },
+          "range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Km",
+            "description": "Autonomie estimée en km"
+          },
+          "is_disabled": {
+            "type": "boolean",
+            "title": "Is Disabled"
+          },
+          "is_reserved": {
+            "type": "boolean",
+            "title": "Is Reserved"
+          },
+          "is_available": {
+            "type": "boolean",
+            "title": "Is Available",
+            "description": "Règle : ni désactivé, ni réservé"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "available | reserved | disabled"
+          },
+          "battery_level": {
+            "type": "string",
+            "title": "Battery Level",
+            "description": "critical (<20 %) | low (20-40 %) | ok (>=40 %) | unknown"
+          },
+          "last_reported": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reported"
+          },
+          "snapshot_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Snapshot Ts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bike_id",
+          "vehicle_type_id",
+          "lat",
+          "lon",
+          "is_disabled",
+          "is_reserved",
+          "is_available",
+          "status",
+          "battery_level",
+          "snapshot_ts"
+        ],
+        "title": "Vehicle",
+        "examples": [
+          {
+            "battery_level": "critical",
+            "battery_pct": 19.0,
+            "bike_id": "00031fc9-2d09-455b-8ee1-c97ef3b8614b",
+            "is_available": true,
+            "is_disabled": false,
+            "is_reserved": false,
+            "last_reported": "2026-12-04T09:24:10Z",
+            "lat": 48.820664,
+            "lon": 2.451402,
+            "range_km": 11.4,
+            "snapshot_ts": "2026-12-04T09:41:56Z",
+            "status": "available",
+            "vehicle_type_id": "dott_bicycle"
+          }
+        ]
+      },
+      "VehicleDetail": {
+        "properties": {
+          "bike_id": {
+            "type": "string",
+            "title": "Bike Id"
+          },
+          "vehicle_type_id": {
+            "type": "string",
+            "title": "Vehicle Type Id"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "battery_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Pct",
+            "description": "Charge en % (0-100)"
+          },
+          "range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Km",
+            "description": "Autonomie estimée en km"
+          },
+          "is_disabled": {
+            "type": "boolean",
+            "title": "Is Disabled"
+          },
+          "is_reserved": {
+            "type": "boolean",
+            "title": "Is Reserved"
+          },
+          "is_available": {
+            "type": "boolean",
+            "title": "Is Available",
+            "description": "Règle : ni désactivé, ni réservé"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "available | reserved | disabled"
+          },
+          "battery_level": {
+            "type": "string",
+            "title": "Battery Level",
+            "description": "critical (<20 %) | low (20-40 %) | ok (>=40 %) | unknown"
+          },
+          "last_reported": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Reported"
+          },
+          "snapshot_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Snapshot Ts"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleHistoryPoint"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Snapshots récents (Cassandra)"
+          },
+          "history_available": {
+            "type": "boolean",
+            "title": "History Available",
+            "description": "Faux si Cassandra est injoignable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bike_id",
+          "vehicle_type_id",
+          "lat",
+          "lon",
+          "is_disabled",
+          "is_reserved",
+          "is_available",
+          "status",
+          "battery_level",
+          "snapshot_ts",
+          "history_available"
+        ],
+        "title": "VehicleDetail",
+        "examples": [
+          {
+            "battery_level": "critical",
+            "battery_pct": 19.0,
+            "bike_id": "00031fc9-2d09-455b-8ee1-c97ef3b8614b",
+            "is_available": true,
+            "is_disabled": false,
+            "is_reserved": false,
+            "last_reported": "2026-12-04T09:24:10Z",
+            "lat": 48.820664,
+            "lon": 2.451402,
+            "range_km": 11.4,
+            "snapshot_ts": "2026-12-04T09:41:56Z",
+            "status": "available",
+            "vehicle_type_id": "dott_bicycle"
+          }
+        ]
+      },
+      "VehicleHistoryPoint": {
+        "properties": {
+          "snapshot_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Snapshot Ts"
+          },
+          "battery_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Pct"
+          },
+          "range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Km"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "battery_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Level"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_ts"
+        ],
+        "title": "VehicleHistoryPoint"
+      },
+      "VehicleList": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Nombre de véhicules correspondant aux filtres"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Vehicle"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "VehicleList"
+      },
+      "VehicleType": {
+        "properties": {
+          "vehicle_type_id": {
+            "type": "string",
+            "title": "Vehicle Type Id"
+          },
+          "form_factor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Factor"
+          },
+          "propulsion_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propulsion Type"
+          },
+          "max_range_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Range Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vehicle_type_id"
+        ],
+        "title": "VehicleType"
+      },
+      "Weather": {
+        "properties": {
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "precipitation_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation Mm"
+          },
+          "wind_speed_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Speed Kmh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observed_at"
+        ],
+        "title": "Weather",
+        "examples": [
+          {
+            "humidity_pct": 94.0,
+            "observed_at": "2026-12-04T09:15:00Z",
+            "precipitation_mm": 0.0,
+            "temperature_c": 5.7,
+            "wind_speed_kmh": 4.3
+          }
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "vehicles",
+      "description": "État courant des véhicules (carte, tableau) et fiche de détail avec historique Cassandra."
+    },
+    {
+      "name": "stats",
+      "description": "KPI et répartitions (batterie, autonomie, statuts), recalculés selon les filtres."
+    },
+    {
+      "name": "history",
+      "description": "Évolution des indicateurs de flotte, un point par collecte ETL."
+    },
+    {
+      "name": "reference",
+      "description": "Référentiel des types de véhicules, météo, journal des exécutions du pipeline."
+    },
+    {
+      "name": "health",
+      "description": "Sondes Kubernetes : liveness (processus) et readiness (bases de données)."
+    }
+  ]
+}

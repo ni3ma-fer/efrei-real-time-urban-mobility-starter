@@ -1,12 +1,9 @@
 # Backend – FastAPI
 
-Vous devez développer cette partie.
+Le code de l'API est dans le package [`mobility/api/`](../mobility/api) (partagé avec l'ETL pour les règles métier et l'accès aux données).
 
-Le backend devra :
-- exposer une API REST documentée avec OpenAPI/Swagger ;
-- fournir les KPI et les données nécessaires au dashboard ;
-- lire les données depuis les bases de données ;
-- gérer les erreurs et les paramètres de filtrage ;
-- exposer un endpoint de santé (`/api/health`).
+```bash
+uvicorn mobility.api.main:app --host 0.0.0.0 --port 8000
+```
 
-Les endpoints précis et les critères d'acceptation seront fournis dans le cahier des charges.
+Documentation : [docs/api.md](../docs/api.md) · Swagger : `/docs` · Health check : `/api/health`

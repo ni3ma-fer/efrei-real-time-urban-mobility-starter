@@ -1,0 +1,93 @@
+# Environnement de DÉVELOPPEMENT local (un seul nœud Cassandra, RF=1).
+# Le déploiement cible (Cassandra 3 nœuds, RF=3) est décrit dans k8s/.
+#
+#   cp .env.example .env        # puis définir POSTGRES_PASSWORD
+#   docker compose up -d --build
+#   API : http://localhost:8000/docs
+name: urban-mobility
+
+x-app-env: &app-env
+  APP_ENV: development
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: ${POSTGRES_DB:-mobility}
+  POSTGRES_USER: ${POSTGRES_USER:-mobility}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+  CASSANDRA_HOSTS: cassandra
+  CASSANDRA_DATACENTER: datacenter1
+  CASSANDRA_REPLICATION_FACTOR: "1"
+  CASSANDRA_WRITE_CONSISTENCY: LOCAL_ONE
+  CASSANDRA_READ_CONSISTENCY: LOCAL_ONE
+  WEATHER_LATITUDE: ${WEATHER_LATITUDE:-48.8566}
+  WEATHER_LONGITUDE: ${WEATHER_LONGITUDE:-2.3522}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  cassandra:
+    image: cassandra:4.1
+    environment:
+      CASSANDRA_CLUSTER_NAME: mobility-dev
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    ports:
+      - "9042:9042"
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    image: naimfer/mobility-api:dev
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+
+  etl:
+    build:
+      context: .
+      dockerfile: docker/etl.Dockerfile
+    image: naimfer/mobility-etl:dev
+    command: ["--loop"]
+    environment:
+      <<: *app-env
+      ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-300}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  cassandra-data:

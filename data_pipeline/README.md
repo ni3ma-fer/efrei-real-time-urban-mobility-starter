@@ -1,13 +1,10 @@
 # Data Pipeline
 
-Vous devez développer cette partie à partir des clients API du dossier `starter/`.
+Le pipeline est dans le package [`mobility/etl/`](../mobility/etl) et réutilise les clients de [`starter/api/`](../starter/api).
 
-Pistes de travail :
-1. extraction des véhicules Dott et des données météo ;
-2. validation et nettoyage des données ;
-3. transformation des unités et calcul des indicateurs ;
-4. horodatage de chaque collecte (snapshot) ;
-5. chargement dans PostgreSQL et Cassandra ;
-6. gestion des erreurs, logs et répétition des collectes.
+```bash
+python -m mobility.etl --once   # une collecte
+python -m mobility.etl --loop   # collecte toutes les ETL_INTERVAL_SECONDS
+```
 
-Attention : `current_fuel_percent` est le nom du champ GBFS. Pour les vélos électriques Dott, il est exploité comme indicateur de charge/énergie, après validation des valeurs.
+Documentation : [docs/data-pipeline.md](../docs/data-pipeline.md) (sources, nettoyage, règles métier, stratégie d'alimentation PostgreSQL + Cassandra).

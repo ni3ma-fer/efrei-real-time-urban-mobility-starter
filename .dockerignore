@@ -1,0 +1,24 @@
+# Contexte de build minimal : seuls requirements/, starter/, mobility/ et frontend/ sont copiés.
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+reports
+.scannerwork
+.env
+.env.*
+!.env.example
+tests
+docs
+k8s
+monitoring
+ci
+cassandra
+data
+*.md
+Jenkinsfile
+docker-compose*.yml

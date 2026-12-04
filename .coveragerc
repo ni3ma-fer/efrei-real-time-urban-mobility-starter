@@ -1,0 +1,25 @@
+# Périmètre de couverture (identique à celui déclaré à SonarQube dans sonar-project.properties).
+# Justification des exclusions : docs/tests-qualite.md, section « Périmètre ».
+[run]
+branch = True
+source =
+    mobility
+    starter
+    frontend
+omit =
+    # Script de démonstration du starter kit (affichage console, aucune logique métier).
+    starter/main.py
+    # Interface Streamlit : rendu graphique testé manuellement ; la logique est dans
+    # frontend/api_client.py et frontend/helpers.py, qui sont couverts.
+    frontend/app.py
+
+[report]
+show_missing = True
+skip_covered = False
+fail_under = 80
+exclude_also =
+    if __name__ == .__main__.:
+    pragma: no cover
+
+[xml]
+output = reports/coverage.xml

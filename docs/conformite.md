@@ -1,0 +1,74 @@
+# Conformité au cahier des charges
+
+Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026). ✅ fait et vérifié · 🟡 en cours · ⬜ à faire.
+
+## §2 Sujet et données
+
+| Exigence | État | Preuve |
+|---|---|---|
+| Collecte Dott GBFS (identifiant, position, batterie, autonomie, statuts, date) | ✅ | [data-pipeline.md §1](data-pipeline.md), `mobility/etl/extract.py` |
+| Collecte Open-Meteo (température, humidité, précipitations, vent) | ✅ | idem |
+| Vérifier la structure réelle des réponses | ✅ | [data-pipeline.md §1](data-pipeline.md) (relevé du 04/12) |
+| Gérer erreurs et indisponibilités | ✅ | reprises, sources optionnelles, statut `failed`/`partial` |
+| Contrôler les valeurs manquantes, documenter les transformations | ✅ | [data-pipeline.md §3](data-pipeline.md), rapport de qualité par exécution |
+| Collecte réelle (pas les données d'exemple) | ✅ | ETL branché sur les API publiques |
+
+## §5.1 Collecte, ETL, stockage
+
+| Exigence | État | Preuve |
+|---|---|---|
+| Exécution périodique | ✅ | `--loop` (compose) ; CronJob K8s ⬜ |
+| Nettoyage : types, nulls, doublons, coordonnées, dates | ✅ | `transform.py`, `tests/unit/test_transform.py` |
+| Batterie en %, autonomie en km | ✅ | `rules.normalize_battery_pct`, `rules.meters_to_km` |
+| Erreurs réseau, réponses invalides | ✅ | `tests/unit/test_extract.py` |
+| PostgreSQL + Cassandra, rôle de chaque base, stratégie d'alimentation | ✅ | [stockage.md](stockage.md), [data-pipeline.md §5](data-pipeline.md) |
+| Règle de disponibilité explicitée, sans garantie commerciale | ✅ | [data-pipeline.md §4](data-pipeline.md) |
+
+## §5.2 API
+
+| Exigence | État | Preuve |
+|---|---|---|
+| API REST FastAPI | ✅ | `mobility/api/` |
+| Données pour KPI, graphiques, filtres, carte | ✅ | [api.md](api.md) |
+| Endpoints documentés, réponses cohérentes, gestion d'erreurs | ✅ | Swagger `/docs`, ReDoc `/redoc`, `docs/openapi.json` ; exemples réels ; 404/422/503 documentés |
+| Paramètres de filtrage | ✅ | [api.md — Filtres](api.md#filtres) |
+| Health check | ✅ | `/api/health`, `/api/health/live` |
+
+## §5.3 Dashboard métier
+
+| Exigence | État | Preuve |
+|---|---|---|
+| 7 KPI | 🟡 | API prête (`/api/kpis`) ; interface ⬜ |
+| 5 graphiques | 🟡 | API prête (`/api/stats/*`, `/api/history/fleet`) ; interface ⬜ |
+| Carte (couleur batterie, fiche au clic) | 🟡 | API prête (`/api/vehicles`, `/api/vehicles/{id}`) ; interface ⬜ |
+| Filtres (batterie, autonomie, disponibilité, type, période) | 🟡 | API prête ; interface ⬜ |
+| Actualisation + date de dernière ingestion | 🟡 | `last_ingestion_at` exposé ; interface ⬜ |
+| Cas d'usage batterie < 20 % | 🟡 | `/api/vehicles/critical` ; interface ⬜ |
+
+## §5.4 Tests et SonarQube
+
+| Exigence | État | Preuve |
+|---|---|---|
+| Tests ETL, règles métier, API, comportements critiques | ✅ | [tests-qualite.md](tests-qualite.md), 156 tests |
+| Couverture ≥ 80 % | ✅ | 98 % (local) ; à confirmer dans SonarQube ⬜ |
+| Exécution dans Jenkins + rapport | ⬜ | |
+| Analyse SonarQube + Quality Gate bloquant | ⬜ | |
+| Périmètre exclu expliqué | ✅ | [tests-qualite.md — Périmètre](tests-qualite.md#périmètre-de-couverture) |
+
+## §5.5 – §5.9
+
+| Bloc | État |
+|---|---|
+| §5.5 Jenkins (checkout → vérification) | ⬜ |
+| §5.6 Dockerfiles API/ETL | ✅ `docker/`, testés via docker-compose · dashboard ⬜ · publication Docker Hub ⬜ |
+| §5.7 Kubernetes (VM K3s) | ⬜ |
+| §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | ⬜ (modèle de données et RF configurable prêts) |
+| §5.9 Prometheus / Grafana | 🟡 métriques applicatives exposées sur `/metrics` ; déploiement ⬜ |
+
+## §6 Exigences transverses
+
+| Exigence | État | Preuve |
+|---|---|---|
+| Aucun secret dans Git / images | ✅ | `.env` ignoré, `.dockerignore`, mot de passe via variable d'environnement uniquement |
+| Résilience : erreurs, health checks, persistance | 🟡 | applicatif ✅ ; probes et volumes K8s ⬜ |
+| Reproductibilité | 🟡 | `docker compose up` documenté ; procédure complète ⬜ |
