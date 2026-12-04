@@ -137,6 +137,22 @@ Build #4, commit `3a186d1` : **SUCCESS** en 6 min (dont 4 min de build Docker).
 
 Images publiées : `naimfer/mobility-api`, `naimfer/mobility-etl`, `naimfer/mobility-dashboard`, tags `1.0.0-3a186d1` et `latest`.
 
+### Durée du pipeline après correction du cache Docker
+
+Build #13, commit `11538b6` : **SUCCESS en 2 min 40 s**, du checkout à la vérification (supervision comprise), contre 15 à 18 min pour les builds #9 à #11.
+
+| Étape | Durée |
+|---|---|
+| Préparation (venv, cache pip) | 42 s |
+| Tests + couverture | 12 s |
+| Analyse SonarQube + Quality Gate | 24 s |
+| Build Docker (3 images) | **7 s** (couches de dépendances en cache) |
+| Publication Docker Hub | 27 s |
+| Déploiement K3s (application + supervision) | 22 s |
+| Vérification (10 contrôles, dont une collecte ETL réelle) | 18 s |
+
+Avant la correction, les `ARG` de version déclarés avant `pip install` invalidaient le cache : chaque build réinstallait toutes les dépendances, et la VM retéléchargeait des couches de plusieurs centaines de Mo (cause de l'incident K3s du build #11, voir [rollback.md](rollback.md#5-second-incident-réel--k3s-redémarré-pendant-le-build-11)).
+
 ### Premier pipeline complet jusqu'au cluster
 
 Build #7, commit `c7331c0`, déclenché automatiquement par la scrutation du dépôt : **SUCCESS** en 9 min 28 s, les 9 étapes en vert.

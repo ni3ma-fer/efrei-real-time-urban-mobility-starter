@@ -19,6 +19,10 @@ Le mot de passe administrateur Grafana est généré sur la VM au premier déplo
 kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
 ```
 
+![Cibles Prometheus](images/prometheus-cibles.jpg)
+
+*Prometheus, Status → Target health : les 6 cibles sont `UP` (cAdvisor, kube-state-metrics, 2 pods API découverts automatiquement, node-exporter, Prometheus).*
+
 ## Ce qui est collecté
 
 | Source | Déploiement | Ce qu'elle apporte |
@@ -47,6 +51,12 @@ Le second signal détecte un nœud que Kubernetes croit sain mais que le client 
 | Ressources | jauges CPU / mémoire / disque de la VM, charge comparée aux vCPU, CPU et mémoire par pod | La VM ou un pod est-il en train de saturer ? |
 | API | requêtes/s par code HTTP, latence p50/p95, taux d'erreurs 5xx | Les utilisateurs sont-ils servis correctement ? |
 | Pipeline de données | dernière collecte OK/KO, véhicules chargés, âge du snapshot | Les données sont-elles à jour ? |
+
+![Dashboard Grafana : disponibilité et ressources](images/grafana-disponibilite-ressources.jpg)
+
+![Dashboard Grafana : API et pipeline](images/grafana-api-pipeline.jpg)
+
+*Cluster sain, 04/12/2026 15:50 : aucune alerte, 3 nœuds Cassandra prêts et vus OK par l'API, dernier snapshot de 24 s, 5 043 véhicules chargés. Les creux des courbes « Pods prêts » et « Charge du nœud » correspondent aux scénarios de panne Cassandra et aux déploiements. Captures pendant une panne : [cassandra.md](cassandra.md#scénario-2--un-nœud-indisponible).*
 
 Les seuils des tuiles suivent la gravité : vert = normal, orange = dégradé, rouge = indisponible. Exemple : 3 nœuds Cassandra prêts en vert, 2 en orange (QUORUM encore possible avec RF=3), 1 ou 0 en rouge.
 

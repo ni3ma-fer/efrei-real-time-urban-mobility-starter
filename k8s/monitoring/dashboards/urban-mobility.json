@@ -685,7 +685,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "min": 0
+          "min": 0,
+          "noValue": "Aucun redémarrage"
         },
         "overrides": []
       },
@@ -1254,7 +1255,8 @@
           "color": {
             "mode": "palette-classic"
           },
-          "min": 0
+          "min": 0,
+          "softMax": 0.05
         },
         "overrides": []
       },

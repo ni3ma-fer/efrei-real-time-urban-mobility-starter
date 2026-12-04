@@ -158,6 +158,10 @@ Keyspace `mobility` : `NetworkTopologyStrategy`, `datacenter1: 3` ; `nodetool st
 
 ### Accès
 
+![Dashboard métier servi par le cluster K3s](images/dashboard-k3s.jpg)
+
+*Dashboard servi par K3s (`http://172.23.54.242:30501`), release `1.0.0-11538b6` : données de 15:50, API, PostgreSQL et Cassandra OK, 5 043 véhicules dont 482 sous 20 % de batterie.*
+
 Depuis le PC, avec l'IP de la VM (`multipass list`) :
 
 | Service | URL |
