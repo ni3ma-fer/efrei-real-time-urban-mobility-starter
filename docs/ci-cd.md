@@ -83,10 +83,10 @@ Le job `urban-mobility` lit le `Jenkinsfile` de la branche `dev` et scrute le d�
 | Quality Gate | attend le verdict de SonarQube (webhook) | Quality Gate rouge : le pipeline s'arrête, rien n'est publié |
 | Build Docker | 3 images (`api`, `etl`, `dashboard`) avec labels OCI (version, commit, date) | erreur de construction |
 | Publication Docker Hub | `docker push` des tags `<version>-<commit>` et `latest`, puis `docker logout` | token invalide, réseau |
-| Déploiement K3s | mise à jour des images sur le cluster (voir [kubernetes.md](kubernetes.md)) | déploiement non terminé dans le délai |
-| Vérification | contrôle de l'état des pods et du health check de l'API | service non sain |
+| Déploiement K3s | copie des manifests du commit sur la VM, `kubectl apply -k` avec le tag du build, attente des rollouts (voir [kubernetes.md](kubernetes.md#déploiement)) | un rollout ne se termine pas dans le délai |
+| Vérification | images de la release, pods prêts, 3 nœuds Cassandra UN, collecte ETL de bout en bout, santé de l'API, dashboard ([détail](kubernetes.md#vérification)) | un contrôle échoue |
 
-Le déploiement et la vérification ne s'exécutent que si `K8S_DEPLOY_ENABLED=true` dans `ci/.env` : sans VM prête, le pipeline s'arrête proprement après la publication.
+Le déploiement et la vérification s'exécutent si `K8S_DEPLOY_ENABLED=true` dans `ci/.env` (activé). Avec `false`, le pipeline s'arrête proprement après la publication.
 
 Après chaque build, les images taguées du build sont supprimées du Docker local (les couches restent en cache) et l'espace de travail est nettoyé.
 
@@ -136,6 +136,31 @@ Build #4, commit `3a186d1` : **SUCCESS** en 6 min (dont 4 min de build Docker).
 | Lignes de code | 2 712 | |
 
 Images publiées : `naimfer/mobility-api`, `naimfer/mobility-etl`, `naimfer/mobility-dashboard`, tags `1.0.0-3a186d1` et `latest`.
+
+### Premier pipeline complet jusqu'au cluster
+
+Build #7, commit `c7331c0`, déclenché automatiquement par la scrutation du dépôt : **SUCCESS** en 9 min 28 s, les 9 étapes en vert.
+
+| Étape | Durée |
+|---|---|
+| Checkout + Préparation + Tests | 56 s |
+| Analyse SonarQube + Quality Gate (OK) | 23 s |
+| Build Docker (3 images) | 3 min 25 s |
+| Publication Docker Hub | 44 s |
+| Déploiement K3s (mise à jour progressive) | 3 min 28 s |
+| Vérification | 18 s |
+
+```
+  OK   api : naimfer/mobility-api:1.0.0-c7331c0, 2/2 pods prêts
+  OK   dashboard : naimfer/mobility-dashboard:1.0.0-c7331c0, 1/1 pods prêts
+  OK   CronJob etl : naimfer/mobility-etl:1.0.0-c7331c0
+  OK   Cassandra : 3 nœuds UN
+  OK   collecte ETL etl-verify-1-0-0-c7331c0-1796387841 terminée
+  OK   API http://127.0.0.1:30080/api/health : {"status":"ok","version":"1.0.0","postgres":"ok","cassandra":"ok",...}
+  OK   dernière ingestion réussie, 4899 véhicules
+  OK   dashboard http://127.0.0.1:30501
+Release 1.0.0-c7331c0 vérifiée.
+```
 
 ### Le Quality Gate bloque réellement
 

@@ -59,7 +59,7 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 
 | Bloc | État |
 |---|---|
-| §5.5 Jenkins (checkout → vérification) | 🟡 7 étapes sur 9 en vert (build #4) ; déploiement/vérification activés avec la VM K3s ([ci-cd.md](ci-cd.md)) |
+| §5.5 Jenkins (checkout → vérification) | ✅ 9 étapes en vert jusqu'au cluster K3s, déclenchement automatique (build #7, [ci-cd.md](ci-cd.md#premier-pipeline-complet-jusquau-cluster)) |
 | §5.6 Dockerfiles API/ETL/dashboard | ✅ `docker/`, testés via docker-compose · publiés sur Docker Hub par Jenkins (`naimfer/mobility-*:1.0.0-<commit>`) |
 | §5.7 Kubernetes (VM K3s) | ✅ VM Multipass + K3s ; Deployments/Services/probes/ressources, ConfigMap, Secret hors Git, StatefulSets, CronJob ([kubernetes.md](kubernetes.md)) |
 | §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | 🟡 StatefulSet 3 nœuds, keyspace RF=3 vérifié ; scénarios de panne ⬜ |
