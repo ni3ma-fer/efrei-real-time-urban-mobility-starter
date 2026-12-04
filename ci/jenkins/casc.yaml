@@ -65,3 +65,24 @@ jobs:
           }
         }
       }
+      // Rollback manuel vers une release déjà déployée (paramètre TARGET_TAG).
+      pipelineJob('urban-mobility-rollback') {
+        displayName('Urban Mobility – rollback')
+        description('Redéploie une release précédente (manifests + images de cette release) puis la vérifie. Procédure : docs/rollback.md')
+        logRotator { numToKeep(20) }
+        parameters {
+          stringParam('TARGET_TAG', '', 'Release cible (ex. 1.0.0-c7331c0). Vide : release précédente.')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GIT_REPO_URL:-https://github.com/ni3ma-fer/efrei-real-time-urban-mobility-starter.git}') }
+                branch('*/${GIT_BRANCH:-dev}')
+              }
+            }
+            scriptPath('ci/Jenkinsfile.rollback')
+            lightweight(true)
+          }
+        }
+      }

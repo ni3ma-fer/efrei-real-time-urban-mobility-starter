@@ -1,0 +1,40 @@
+// Job Jenkins « urban-mobility-rollback » : retour manuel à une release déjà déployée.
+// Procédure complète : docs/rollback.md
+
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    parameters {
+        string(name: 'TARGET_TAG', defaultValue: '',
+               description: 'Release cible (ex. 1.0.0-c7331c0). Vide : release précédente. ' +
+                            'Liste : ~/urban-mobility/releases.log sur la VM, ou les builds du job urban-mobility.')
+    }
+
+    stages {
+        stage('Rollback') {
+            steps {
+                script {
+                    def target = params.TARGET_TAG?.trim() ?: 'previous'
+                    if (target != 'previous' && !(target ==~ /^[0-9A-Za-z.\-]+$/)) {
+                        error("Tag invalide : ${target}")
+                    }
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} → ${target}"
+                    sshagent(credentials: ['k8s-vm-ssh']) {
+                        sh "ci/scripts/rollback.sh ${target}"
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success { echo 'Rollback terminé et vérifié (mêmes contrôles qu\'après un déploiement).' }
+        failure { echo 'Rollback en échec : voir le journal ; état du cluster : kubectl -n urban-mobility get pods' }
+    }
+}

@@ -132,6 +132,7 @@ pipeline {
                 environment name: 'K8S_DEPLOY_ENABLED', value: 'true'
             }
             steps {
+                script { env.DEPLOY_STARTED = 'true' }
                 sshagent(credentials: ['k8s-vm-ssh']) {
                     sh 'ci/scripts/deploy.sh'
                 }
@@ -151,11 +152,25 @@ pipeline {
     }
 
     post {
-        success {
-            echo "Images publiées : ${env.REGISTRY}/mobility-{api,etl,dashboard}:${env.IMAGE_TAG}"
-        }
         failure {
             echo 'Échec : consulter l\'étape en rouge (tests, Quality Gate, build ou déploiement).'
+            script {
+                // Rollback automatique : si le déploiement ou la vérification échoue, on revient
+                // à la dernière release saine. Le build reste en échec (signal pour l'équipe).
+                if (env.DEPLOY_STARTED == 'true') {
+                    echo "Échec après le début du déploiement : rollback automatique (release ${env.IMAGE_TAG} écartée)"
+                    try {
+                        sshagent(credentials: ['k8s-vm-ssh']) {
+                            sh "ci/scripts/rollback.sh previous ${env.IMAGE_TAG}"
+                        }
+                    } catch (err) {
+                        echo "Rollback automatique en échec : ${err}. Intervention manuelle : docs/rollback.md"
+                    }
+                }
+            }
+        }
+        success {
+            echo "Images publiées : ${env.REGISTRY}/mobility-{api,etl,dashboard}:${env.IMAGE_TAG}"
         }
         cleanup {
             // Supprime les images locales du build pour ne pas remplir le disque de l'hôte.

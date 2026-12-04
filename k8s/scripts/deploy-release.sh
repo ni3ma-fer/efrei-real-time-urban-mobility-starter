@@ -55,8 +55,10 @@ kubectl -n "$NS" rollout status statefulset/cassandra --timeout=900s
 kubectl -n "$NS" rollout status deployment/api --timeout=300s
 kubectl -n "$NS" rollout status deployment/dashboard --timeout=300s
 
-# 5. Journal des releases (utilisé par rollback.sh).
-mkdir -p "$HOME_DIR"
+# 5. Journal des releases (utilisé par rollback.sh) et scripts d'exploitation à jour
+#    dans ~/urban-mobility/bin (rollback.sh, verify-release.sh).
+mkdir -p "$HOME_DIR/bin"
+cp "$RELEASE_DIR"/scripts/*.sh "$HOME_DIR/bin/"
 echo "$TAG" > "$HOME_DIR/current"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $TAG" >> "$HOME_DIR/releases.log"
 log "Release $TAG déployée"
