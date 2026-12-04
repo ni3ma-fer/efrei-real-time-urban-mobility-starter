@@ -1,0 +1,8 @@
+# Fins de ligne LF dans le dépôt et dans les copies de travail : les scripts shell,
+# le Jenkinsfile et les fichiers copiés dans les images Linux doivent rester en LF,
+# même après un clone sous Windows.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary

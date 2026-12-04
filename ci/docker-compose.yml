@@ -1,0 +1,73 @@
+# Chaîne CI/CD locale : Jenkins + SonarQube (+ sa base PostgreSQL).
+# Démarrage : python ci/bootstrap.py   (crée ci/.env, configure SonarQube, démarre Jenkins)
+#   Jenkins   : http://localhost:8080
+#   SonarQube : http://localhost:9000
+name: urban-mobility-ci
+
+services:
+  sonar-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?définir SONAR_DB_PASSWORD dans ci/.env}
+      POSTGRES_DB: sonar
+    volumes:
+      - sonar_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD}
+      # Limite la mémoire de la recherche embarquée (poste de développement).
+      SONAR_SEARCH_JAVAOPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    ports:
+      - "9000:9000"
+    restart: unless-stopped
+
+  jenkins:
+    build: ./jenkins
+    image: urban-mobility-jenkins:local
+    environment:
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?définir JENKINS_ADMIN_PASSWORD dans ci/.env}
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+      DOCKERHUB_NAMESPACE: ${DOCKERHUB_NAMESPACE:-naimfer}
+      K8S_DEPLOY_ENABLED: ${K8S_DEPLOY_ENABLED:-false}
+      K8S_HOST: ${K8S_HOST:-}
+      K8S_SSH_USER: ${K8S_SSH_USER:-ubuntu}
+      GIT_REPO_URL: ${GIT_REPO_URL:-https://github.com/ni3ma-fer/efrei-real-time-urban-mobility-starter.git}
+      GIT_BRANCH: ${GIT_BRANCH:-dev}
+    # Le socket Docker de l'hôte appartient à root:root (mode 660) : le groupe 0 permet
+    # à l'utilisateur jenkins (non root) de construire et publier les images.
+    group_add:
+      - "0"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8080:8080"
+    depends_on:
+      - sonarqube
+    restart: unless-stopped
+
+volumes:
+  sonar_db:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
+  jenkins_home:

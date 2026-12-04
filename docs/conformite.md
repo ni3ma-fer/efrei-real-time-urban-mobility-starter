@@ -51,15 +51,15 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 |---|---|---|
 | Tests ETL, règles métier, API, comportements critiques | ✅ | [tests-qualite.md](tests-qualite.md), 205 tests |
 | Couverture ≥ 80 % | ✅ | 98 % (local) ; à confirmer dans SonarQube ⬜ |
-| Exécution dans Jenkins + rapport | ⬜ | |
-| Analyse SonarQube + Quality Gate bloquant | ⬜ | |
+| Exécution dans Jenkins + rapport | 🟡 | étape Tests du [Jenkinsfile](../Jenkinsfile), rapports JUnit + Cobertura ; premier build à exécuter |
+| Analyse SonarQube + Quality Gate bloquant | 🟡 | Quality Gate « Urban Mobility » (couverture ≥ 80 %, duplication ≤ 3 %, notes A), `waitForQualityGate abortPipeline: true` ([ci-cd.md](ci-cd.md#quality-gate--urban-mobility-)) ; premier build à exécuter |
 | Périmètre exclu expliqué | ✅ | [tests-qualite.md — Périmètre](tests-qualite.md#périmètre-de-couverture) |
 
 ## §5.5 – §5.9
 
 | Bloc | État |
 |---|---|
-| §5.5 Jenkins (checkout → vérification) | ⬜ |
+| §5.5 Jenkins (checkout → vérification) | 🟡 Jenkins + SonarQube en Docker, configuration as code, 9 étapes ([ci-cd.md](ci-cd.md)) ; déploiement/vérification activés avec la VM |
 | §5.6 Dockerfiles API/ETL/dashboard | ✅ `docker/`, testés via docker-compose · publication Docker Hub ⬜ |
 | §5.7 Kubernetes (VM K3s) | ⬜ |
 | §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | ⬜ (modèle de données et RF configurable prêts) |

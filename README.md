@@ -37,6 +37,7 @@ pytest --cov                                         # échoue sous 80 % de couv
 | [`frontend/`](frontend) | dashboard Streamlit |
 | [`tests/`](tests) | tests unitaires et API (pytest) |
 | [`docker/`](docker) | Dockerfiles (`api`, `etl`, `dashboard`) |
+| [`ci/`](ci) | Jenkins et SonarQube (Docker, configuration as code) ; pipeline : [`Jenkinsfile`](Jenkinsfile) |
 | [`database/`](database) | schémas PostgreSQL et Cassandra exportés |
 | [`k8s/`](k8s) | manifests Kubernetes |
 | [`monitoring/`](monitoring) | Prometheus et Grafana |
@@ -49,6 +50,7 @@ pytest --cov                                         # échoue sous 80 % de couv
 - [Stockage](docs/stockage.md) : PostgreSQL, Cassandra, modèle de données
 - [API](docs/api.md) : endpoints, filtres, erreurs, métriques
 - [Dashboard](docs/dashboard.md) : KPI, graphiques, carte, filtres, cas d'usage batterie < 20 %
+- [CI/CD](docs/ci-cd.md) : Jenkins, SonarQube, Quality Gate, publication Docker Hub
 - [Configuration](docs/configuration.md) : variables d'environnement
 - [Tests et qualité](docs/tests-qualite.md)
 - [Conformité au cahier des charges](docs/conformite.md) : état de chaque exigence

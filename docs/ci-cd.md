@@ -1,0 +1,134 @@
+# Chaîne CI/CD : Jenkins et SonarQube
+
+Fichiers : [`Jenkinsfile`](../Jenkinsfile) · [`sonar-project.properties`](../sonar-project.properties) · [`ci/`](../ci)
+
+Jenkins et SonarQube tournent dans Docker sur le poste de développement ([`ci/docker-compose.yml`](../ci/docker-compose.yml)). Jenkins construit les images avec le Docker de l'hôte, les publie sur Docker Hub, puis déploie par SSH sur la VM K3s.
+
+```mermaid
+flowchart LR
+  dev[git push dev] --> gh[(GitHub)]
+  gh -- scrutation 2 min --> J[Jenkins]
+  J -- analyse --> S[SonarQube]
+  S -- webhook Quality Gate --> J
+  J -- docker push --> DH[(Docker Hub)]
+  J -- SSH + kubectl --> K[VM K3s]
+  K -- docker pull --> DH
+```
+
+## Installation
+
+Prérequis : Docker Desktop, Python 3.
+
+```bash
+python ci/bootstrap.py
+```
+
+Le script est idempotent. Il :
+
+1. crée `ci/.env` depuis `ci/.env.example` et génère les mots de passe (Jenkins, SonarQube, base SonarQube) ;
+2. démarre SonarQube et sa base PostgreSQL ;
+3. configure SonarQube par son API : mot de passe admin, projet `urban-mobility`, Quality Gate, webhook vers Jenkins, token d'analyse limité au projet (écrit dans `ci/.env`) ;
+4. construit l'image Jenkins et la démarre.
+
+| Service | URL | Identifiants |
+|---|---|---|
+| Jenkins | http://localhost:8080 | `admin`, mot de passe `JENKINS_ADMIN_PASSWORD` de `ci/.env` |
+| SonarQube | http://localhost:9000 | `admin`, mot de passe `SONAR_ADMIN_PASSWORD` de `ci/.env` |
+
+`ci/.env` est ignoré par Git. Aucun secret n'apparaît dans le dépôt, les images ou les journaux de build.
+
+### Credentials à saisir dans Jenkins
+
+Jenkins › Administrer Jenkins › Credentials › System › Global credentials › Add Credentials :
+
+| ID | Type | Contenu | Utilisé par |
+|---|---|---|---|
+| `dockerhub` | Username with password | utilisateur `naimfer`, mot de passe = token d'accès Docker Hub (Account settings › Personal access tokens, droits *Read & Write*) | Publication Docker Hub |
+| `k8s-vm-ssh` | SSH Username with private key | utilisateur `ubuntu`, clé privée autorisée sur la VM K3s | Déploiement, Vérification |
+| `sonar-token` | Secret text | créé automatiquement au démarrage depuis `SONAR_TOKEN` | Analyse SonarQube |
+
+Le token Docker Hub et la clé SSH sont saisis uniquement dans Jenkins, qui les masque dans les journaux.
+
+## Image Jenkins
+
+[`ci/jenkins/Dockerfile`](../ci/jenkins/Dockerfile) part de `jenkins/jenkins:2.580.3-lts-jdk21` et ajoute :
+
+- Python 3.13 (Debian 13), pour la préparation et les tests ;
+- le client Docker et buildx, qui pilotent le Docker de l'hôte par `/var/run/docker.sock` (l'utilisateur `jenkins` est ajouté au groupe 0, propriétaire du socket) ;
+- `sonar-scanner` 8.5 ;
+- le client SSH pour le déploiement.
+
+La configuration est entièrement déclarative :
+
+| Fichier | Contenu |
+|---|---|
+| [`plugins.txt`](../ci/jenkins/plugins.txt) | plugins installés à la construction de l'image (JCasC, Job DSL, Pipeline, Git, SonarQube, JUnit, Coverage, SSH Agent…) |
+| [`casc.yaml`](../ci/jenkins/casc.yaml) | sécurité (compte admin, pas d'inscription, pas d'accès anonyme), serveur SonarQube, variables globales, création du job `urban-mobility` |
+| [`init.groovy.d/10-sonar-credential.groovy`](../ci/jenkins/init.groovy.d/10-sonar-credential.groovy) | crée ou met à jour le credential `sonar-token` |
+
+Le credential SonarQube est créé par script plutôt que par JCasC : un bloc `credentials` JCasC remplace toute la liste à chaque rechargement et effacerait les credentials saisis à la main (Docker Hub, SSH).
+
+## Déclenchement
+
+Le job `urban-mobility` lit le `Jenkinsfile` de la branche `dev` et scrute le dépôt toutes les 2 minutes (`pollSCM('H/2 * * * *')`). Un webhook GitHub n'est pas possible : Jenkins tourne en local et n'est pas joignable depuis Internet. Un build peut aussi être lancé à la main (« Lancer un build »).
+
+## Étapes du pipeline
+
+| Étape | Ce qui est fait | Échec si |
+|---|---|---|
+| Checkout | récupération du commit ; calcul du tag `<version>-<commit court>` (ex. `1.0.0-66b7d6d`), version lue dans `mobility/__init__.py` | dépôt inaccessible |
+| Préparation | environnement virtuel Python, dépendances `requirements/dev.txt` | dépendance introuvable |
+| Tests | `pytest` avec couverture ; rapports JUnit et Cobertura publiés dans Jenkins | un test échoue ou couverture < 80 % (`fail_under` de `.coveragerc`) |
+| Analyse SonarQube | `sonar-scanner` envoie le code, la couverture et les résultats de tests | analyse refusée |
+| Quality Gate | attend le verdict de SonarQube (webhook) | Quality Gate rouge : le pipeline s'arrête, rien n'est publié |
+| Build Docker | 3 images (`api`, `etl`, `dashboard`) avec labels OCI (version, commit, date) | erreur de construction |
+| Publication Docker Hub | `docker push` des tags `<version>-<commit>` et `latest`, puis `docker logout` | token invalide, réseau |
+| Déploiement K3s | mise à jour des images sur le cluster (voir [kubernetes.md](kubernetes.md)) | déploiement non terminé dans le délai |
+| Vérification | contrôle de l'état des pods et du health check de l'API | service non sain |
+
+Le déploiement et la vérification ne s'exécutent que si `K8S_DEPLOY_ENABLED=true` dans `ci/.env` : sans VM prête, le pipeline s'arrête proprement après la publication.
+
+Après chaque build, les images taguées du build sont supprimées du Docker local (les couches restent en cache) et l'espace de travail est nettoyé.
+
+### Tags des images
+
+| Tag | Usage |
+|---|---|
+| `naimfer/mobility-<composant>:1.0.0-66b7d6d` | immuable, déployé sur Kubernetes ; permet de savoir quel commit tourne et de revenir à une version précise (rollback) |
+| `naimfer/mobility-<composant>:latest` | dernière version publiée, pour un essai rapide ; jamais utilisé par les manifests Kubernetes |
+
+## SonarQube
+
+Version Community 26.12, avec sa propre base PostgreSQL ([`ci/docker-compose.yml`](../ci/docker-compose.yml)).
+
+Périmètre d'analyse ([`sonar-project.properties`](../sonar-project.properties)) :
+
+- sources : `mobility/`, `starter/`, `frontend/` ; tests : `tests/` ;
+- couverture lue dans `reports/coverage.xml` (produit par l'étape Tests) ;
+- exclusions de couverture identiques à `.coveragerc` (`starter/main.py`, `frontend/app.py`, justifiées dans [tests-qualite.md](tests-qualite.md#périmètre-de-couverture)) ;
+- les tests sont exclus du calcul de duplication.
+
+### Quality Gate « Urban Mobility »
+
+Défini par [`ci/bootstrap.py`](../ci/bootstrap.py) et appliqué par défaut au projet. Une seule condition non remplie bloque le pipeline.
+
+| Métrique | Condition d'échec |
+|---|---|
+| Couverture (code global) | < 80 % |
+| Lignes dupliquées (code global) | > 3 % |
+| Couverture du nouveau code | < 80 % |
+| Lignes dupliquées du nouveau code | > 3 % |
+| Note de fiabilité (bugs) | moins bonne que A |
+| Note de sécurité (vulnérabilités) | moins bonne que A |
+
+Les conditions portent aussi sur le code global : la version Community n'analyse qu'une branche, et le premier build n'a pas de « nouveau code ».
+
+## Exploitation
+
+```bash
+docker compose -f ci/docker-compose.yml --env-file ci/.env ps        # état
+docker compose -f ci/docker-compose.yml --env-file ci/.env logs -f jenkins
+docker compose -f ci/docker-compose.yml --env-file ci/.env stop      # arrêt (données conservées)
+```
+
+Les données (jobs, historique des builds, analyses SonarQube) sont dans des volumes Docker nommés et survivent aux redémarrages.

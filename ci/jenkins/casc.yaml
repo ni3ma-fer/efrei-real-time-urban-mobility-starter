@@ -1,0 +1,65 @@
+# Configuration Jenkins as Code : relue à chaque démarrage du conteneur.
+# Les valeurs ${...} viennent des variables d'environnement (ci/.env, jamais versionné).
+jenkins:
+  systemMessage: "Real-Time Urban Mobility Intelligence : CI/CD (configuration as code, ci/jenkins/casc.yaml)"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: DOCKERHUB_NAMESPACE
+            value: "${DOCKERHUB_NAMESPACE:-naimfer}"
+          - key: K8S_DEPLOY_ENABLED
+            value: "${K8S_DEPLOY_ENABLED:-false}"
+          - key: K8S_HOST
+            value: "${K8S_HOST:-}"
+          - key: K8S_SSH_USER
+            value: "${K8S_SSH_USER:-ubuntu}"
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+  timestamper:
+    allPipelines: true
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "sonarqube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+
+# Job créé par Job DSL : pipeline lu depuis le Jenkinsfile de la branche dev.
+# Pas de webhook GitHub possible vers un Jenkins local : la détection des commits se fait
+# par scrutation du dépôt (pollSCM, déclarée aussi dans le Jenkinsfile).
+jobs:
+  - script: |
+      pipelineJob('urban-mobility') {
+        displayName('Urban Mobility – pipeline CI/CD')
+        description('Checkout → préparation → tests → SonarQube → Quality Gate → images Docker → Docker Hub → déploiement K3s → vérification')
+        logRotator { numToKeep(20) }
+        properties {
+          disableConcurrentBuilds()
+          pipelineTriggers { triggers { pollSCM { scmpoll_spec('H/2 * * * *') } } }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GIT_REPO_URL:-https://github.com/ni3ma-fer/efrei-real-time-urban-mobility-starter.git}') }
+                branch('*/${GIT_BRANCH:-dev}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }
