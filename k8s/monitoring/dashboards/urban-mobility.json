@@ -1250,13 +1250,13 @@
             "showPoints": "never",
             "stacking": {
               "mode": "none"
-            }
+            },
+            "axisSoftMax": 0.05
           },
           "color": {
             "mode": "palette-classic"
           },
-          "min": 0,
-          "softMax": 0.05
+          "min": 0
         },
         "overrides": []
       },
