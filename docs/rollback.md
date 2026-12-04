@@ -94,7 +94,7 @@ Ce retour ne concerne que l'image et le pod template d'un Deployment : il ne tou
 
 ## Tests réels
 
-Six rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : deux incidents d'infrastructure (sections 1 et 5), un défaut du contrôle de vérification (section 6), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
+Sept rollbacks réels ont eu lieu le 04/12/2026 sur la VM K3s : trois incidents d'infrastructure (sections 1, 5 et 7), un défaut du contrôle de vérification (section 6), deux tests provoqués et le retour à la dernière version. Les heures sont en heure de Paris.
 
 ### 1. Incident réel : rollback automatique au build #9
 
@@ -244,6 +244,29 @@ Le build #12 a ajouté au script de vérification un contrôle de Prometheus et 
 
 Correction : comptage tolérant l'absence de résultat, testé sur la VM avant d'être poussé (`OK Prometheus … 6 cibles collectées, aucune en échec`). C'est la limite d'un rollback automatique : il protège contre une release défectueuse, pas contre un défaut du contrôle lui-même. Le build reste rouge et le journal permet de trancher.
 
+### 7. Troisième incident réel : VM saturée pendant le build #15
+
+Build #15 (`1.0.0-c71d1ee`, une simple correction du dashboard Grafana) :
+
+```
+[deploy 16:29:57] Déploiement de la release 1.0.0-c71d1ee
+Waiting for deployment "api" rollout to finish: 1 old replicas are pending termination...
+error: timed out waiting for the condition
+Échec après le début du déploiement : rollback automatique (release 1.0.0-c71d1ee écartée)
+[rollback 16:35:10] Retour à la release 1.0.0-41bbe9b (release écartée : 1.0.0-c71d1ee)
+[deploy 16:36:40] Release 1.0.0-41bbe9b déployée
+  OK   api : naimfer/mobility-api:1.0.0-41bbe9b, 2/2 pods prêts
+  OK   Cassandra : 3 nœuds UN
+  …
+Finished: FAILURE
+```
+
+**Cause.** Charge de la VM à 39 (4 vCPU) pendant le déploiement, qui coïncidait avec une collecte ETL planifiée : requêtes lentes de K3s sur sa base interne (`Slow SQL`), sondes en échec, et redémarrage par le kubelet des conteneurs API et des 3 nœuds Cassandra. K3s lui-même n'a pas redémarré. Le rollout de l'API n'a pas abouti dans le délai, et le pipeline est revenu à la release précédente.
+
+Le rollback a remis le service en état et l'a vérifié (API, 3 nœuds Cassandra, collecte ETL). La même release, relancée 3 minutes plus tard sur une VM au calme (build #16), a été déployée et vérifiée sans erreur : le défaut venait de l'environnement, pas de la release.
+
+**Correction.** `1.0.0-c71d1ee` restait inscrite dans `failed-releases.log` alors qu'elle tournait, vérifiée : un futur rollback « previous » l'aurait sautée. `verify-release.sh` retire maintenant de ce fichier une release qui passe la vérification.
+
 ### Traces laissées sur la VM
 
 Historique Kubernetes du Deployment `api`, avec le motif de chaque révision :
@@ -279,5 +302,6 @@ $ cat ~/urban-mobility/rollbacks.log
 | `c7331c0` → `6a3de9d` | manuel, Jenkins | 2 min 41 s | 3 / 86 (≈ 10 s, PostgreSQL redémarré) |
 | build #11 → `6a3de9d` | automatique, incident réel (K3s redémarré) | 1 min 12 s | non mesuré |
 | build #12 → `6a3de9d` | automatique, bug du nouveau contrôle de supervision | 16 s (déploiement) ; vérification en échec pour la même cause | non mesuré |
+| build #15 → `41bbe9b` | automatique, incident réel (VM saturée) | 1 min 30 s | non mesuré |
 
 Quand les manifests des bases ne changent pas, le rollback ne coupe pas le service. Quand ils changent, la coupure correspond au redémarrage de PostgreSQL, une seule instance : moins de 20 secondes ici.

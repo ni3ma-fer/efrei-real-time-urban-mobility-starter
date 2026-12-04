@@ -78,4 +78,13 @@ if kubectl get namespace monitoring >/dev/null 2>&1; then
   ok "Grafana $GRAFANA"
 fi
 
+# Une release refusée une fois (ex. VM saturée pendant son déploiement) puis vérifiée
+# avec succès redevient une cible possible pour « rollback.sh previous ».
+FAILED_LOG="$HOME/urban-mobility/failed-releases.log"
+if [[ -f "$FAILED_LOG" ]] && grep -qxF "$TAG" "$FAILED_LOG"; then
+  grep -vxF "$TAG" "$FAILED_LOG" > "$FAILED_LOG.tmp" || true
+  mv "$FAILED_LOG.tmp" "$FAILED_LOG"
+  echo "  $TAG retirée de failed-releases.log"
+fi
+
 echo "Release $TAG vérifiée."
