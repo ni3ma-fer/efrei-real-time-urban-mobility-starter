@@ -28,3 +28,6 @@ snapshots/
 reports/
 coverage.xml
 .scannerwork/
+
+# Clé SSH de déploiement Jenkins -> VM K3s (générée localement)
+ci/secrets/

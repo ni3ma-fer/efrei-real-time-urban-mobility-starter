@@ -1,0 +1,28 @@
+#cloud-config
+# VM Multipass du cluster K3s (approuvée par l'enseignant à la place d'un serveur distant).
+# Utilisée par k8s/vm/create-vm.sh, qui remplace __DEPLOY_PUBLIC_KEY__ par la clé publique
+# de déploiement Jenkins (ci/secrets/k8s_deploy_ed25519.pub, jamais versionnée).
+package_update: true
+packages:
+  - curl
+  - jq
+
+# Clé ajoutée à l'utilisateur par défaut (ubuntu), en plus de celle de Multipass.
+ssh_authorized_keys:
+  - __DEPLOY_PUBLIC_KEY__
+
+write_files:
+  # Limites système recommandées pour Cassandra (fichiers ouverts, zones mémoire mappées).
+  - path: /etc/sysctl.d/90-cassandra.conf
+    content: |
+      vm.max_map_count = 1048575
+      vm.swappiness = 1
+
+runcmd:
+  - sysctl --system
+  # K3s : Kubernetes certifié CNCF à un nœud. Traefik est désactivé (accès par NodePort),
+  # kubeconfig lisible par l'utilisateur ubuntu pour kubectl sans sudo.
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL=stable sh -s - --disable traefik --write-kubeconfig-mode 644
+  - mkdir -p /home/ubuntu/.kube
+  - cp /etc/rancher/k3s/k3s.yaml /home/ubuntu/.kube/config
+  - chown -R ubuntu:ubuntu /home/ubuntu/.kube

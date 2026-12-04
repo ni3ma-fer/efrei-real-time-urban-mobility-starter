@@ -50,6 +50,8 @@ services:
       K8S_DEPLOY_ENABLED: ${K8S_DEPLOY_ENABLED:-false}
       K8S_HOST: ${K8S_HOST:-}
       K8S_SSH_USER: ${K8S_SSH_USER:-ubuntu}
+      K8S_SSH_PORT: ${K8S_SSH_PORT:-2222}
+      K8S_SSH_KEY_FILE: /run/secrets/ci/k8s_deploy_ed25519
       GIT_REPO_URL: ${GIT_REPO_URL:-https://github.com/ni3ma-fer/efrei-real-time-urban-mobility-starter.git}
       GIT_BRANCH: ${GIT_BRANCH:-dev}
     # Le socket Docker de l'hôte appartient à root:root (mode 660) : le groupe 0 permet
@@ -59,6 +61,8 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
+      # Clé SSH de déploiement vers la VM K3s (générée par k8s/vm/create-vm.sh).
+      - ./secrets:/run/secrets/ci:ro
     ports:
       - "8080:8080"
     depends_on:

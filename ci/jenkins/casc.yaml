@@ -24,6 +24,8 @@ jenkins:
             value: "${K8S_HOST:-}"
           - key: K8S_SSH_USER
             value: "${K8S_SSH_USER:-ubuntu}"
+          - key: K8S_SSH_PORT
+            value: "${K8S_SSH_PORT:-2222}"
 
 unclassified:
   location:

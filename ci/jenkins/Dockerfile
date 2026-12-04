@@ -37,6 +37,8 @@ COPY --chown=jenkins:jenkins casc.yaml /usr/share/jenkins/casc.yaml
 # Suffixe .override : le script est recopié à chaque démarrage (mise à jour du token SonarQube).
 COPY --chown=jenkins:jenkins init.groovy.d/10-sonar-credential.groovy \
      /usr/share/jenkins/ref/init.groovy.d/10-sonar-credential.groovy.override
+COPY --chown=jenkins:jenkins init.groovy.d/20-k8s-ssh-credential.groovy \
+     /usr/share/jenkins/ref/init.groovy.d/20-k8s-ssh-credential.groovy.override
 
 ENV JAVA_OPTS="-Djenkins.install.runSetupWizard=false -Duser.timezone=Europe/Paris" \
     CASC_JENKINS_CONFIG=/usr/share/jenkins/casc.yaml
