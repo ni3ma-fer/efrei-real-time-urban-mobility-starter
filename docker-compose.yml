@@ -3,7 +3,7 @@
 #
 #   cp .env.example .env        # puis définir POSTGRES_PASSWORD
 #   docker compose up -d --build
-#   API : http://localhost:8000/docs
+#   API : http://localhost:8000/docs · Dashboard : http://localhost:8501
 name: urban-mobility
 
 x-app-env: &app-env
@@ -87,6 +87,18 @@ services:
         condition: service_healthy
       cassandra:
         condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/dashboard.Dockerfile
+    image: naimfer/mobility-dashboard:dev
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
 
 volumes:
   postgres-data:

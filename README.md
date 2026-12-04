@@ -12,9 +12,10 @@ Prérequis : Docker Desktop, Python 3.12+.
 
 ```bash
 cp .env.example .env              # puis remplacer POSTGRES_PASSWORD
-docker compose up -d --build      # PostgreSQL, Cassandra (1 nœud), API, ETL en boucle
+docker compose up -d --build      # PostgreSQL, Cassandra (1 nœud), API, ETL en boucle, dashboard
 ```
 
+- Dashboard : http://localhost:8501
 - Swagger UI (documentation interactive de l'API) : http://localhost:8000/docs · ReDoc : http://localhost:8000/redoc
 - Santé : http://localhost:8000/api/health
 - Première collecte : ~1 min après le démarrage de Cassandra (`docker compose logs -f etl`)
@@ -47,6 +48,7 @@ pytest --cov                                         # échoue sous 80 % de couv
 - [Pipeline ETL](docs/data-pipeline.md) : sources, nettoyage, règles métier, stratégie d'alimentation
 - [Stockage](docs/stockage.md) : PostgreSQL, Cassandra, modèle de données
 - [API](docs/api.md) : endpoints, filtres, erreurs, métriques
+- [Dashboard](docs/dashboard.md) : KPI, graphiques, carte, filtres, cas d'usage batterie < 20 %
 - [Configuration](docs/configuration.md) : variables d'environnement
 - [Tests et qualité](docs/tests-qualite.md)
 - [Conformité au cahier des charges](docs/conformite.md) : état de chaque exigence

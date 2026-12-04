@@ -38,18 +38,18 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 
 | Exigence | État | Preuve |
 |---|---|---|
-| 7 KPI | 🟡 | API prête (`/api/kpis`) ; interface ⬜ |
-| 5 graphiques | 🟡 | API prête (`/api/stats/*`, `/api/history/fleet`) ; interface ⬜ |
-| Carte (couleur batterie, fiche au clic) | 🟡 | API prête (`/api/vehicles`, `/api/vehicles/{id}`) ; interface ⬜ |
-| Filtres (batterie, autonomie, disponibilité, type, période) | 🟡 | API prête ; interface ⬜ |
-| Actualisation + date de dernière ingestion | 🟡 | `last_ingestion_at` exposé ; interface ⬜ |
-| Cas d'usage batterie < 20 % | 🟡 | `/api/vehicles/critical` ; interface ⬜ |
+| 7 KPI | ✅ | [dashboard.md — KPI](dashboard.md#7-kpi) |
+| 5 graphiques | ✅ | 7 graphiques, onglet « Analyses » ([dashboard.md](dashboard.md#graphiques-onglet--analyses-)) |
+| Carte (couleur batterie, fiche au clic) | ✅ | Folium ; fiche + historique Cassandra au clic ([dashboard.md — Carte](dashboard.md#carte)) |
+| Filtres (batterie, autonomie, disponibilité, type, période) | ✅ | barre latérale ([dashboard.md — Filtres](dashboard.md#filtres-barre-latérale)) |
+| Actualisation + date de dernière ingestion | ✅ | auto 1/5 min ou manuelle ; en-tête avec âge et indicateur de fraîcheur |
+| Cas d'usage batterie < 20 % | ✅ | onglet « Véhicules critiques » + export CSV ; interrupteur qui filtre toute la page |
 
 ## §5.4 Tests et SonarQube
 
 | Exigence | État | Preuve |
 |---|---|---|
-| Tests ETL, règles métier, API, comportements critiques | ✅ | [tests-qualite.md](tests-qualite.md), 156 tests |
+| Tests ETL, règles métier, API, comportements critiques | ✅ | [tests-qualite.md](tests-qualite.md), 205 tests |
 | Couverture ≥ 80 % | ✅ | 98 % (local) ; à confirmer dans SonarQube ⬜ |
 | Exécution dans Jenkins + rapport | ⬜ | |
 | Analyse SonarQube + Quality Gate bloquant | ⬜ | |
@@ -60,7 +60,7 @@ Suivi de chaque exigence du cahier des charges (version révisée du 04/12/2026)
 | Bloc | État |
 |---|---|
 | §5.5 Jenkins (checkout → vérification) | ⬜ |
-| §5.6 Dockerfiles API/ETL | ✅ `docker/`, testés via docker-compose · dashboard ⬜ · publication Docker Hub ⬜ |
+| §5.6 Dockerfiles API/ETL/dashboard | ✅ `docker/`, testés via docker-compose · publication Docker Hub ⬜ |
 | §5.7 Kubernetes (VM K3s) | ⬜ |
 | §5.8 Cassandra 3 nœuds RF=3 + 5 scénarios | ⬜ (modèle de données et RF configurable prêts) |
 | §5.9 Prometheus / Grafana | 🟡 métriques applicatives exposées sur `/metrics` ; déploiement ⬜ |

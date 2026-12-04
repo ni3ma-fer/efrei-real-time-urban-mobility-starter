@@ -7,6 +7,7 @@
 | [stockage.md](stockage.md) | rôle de PostgreSQL et de Cassandra, schémas, clés de partition/clustering, cohérence |
 | [api.md](api.md) | Swagger / OpenAPI, endpoints, filtres, codes d'erreur, métriques Prometheus |
 | [openapi.json](openapi.json) | spécification OpenAPI 3.1 exportée |
+| [dashboard.md](dashboard.md) | dashboard Streamlit : KPI, graphiques, carte, filtres, actualisation, couleurs |
 | [configuration.md](configuration.md) | variables d'environnement |
 | [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |
 | [conformite.md](conformite.md) | suivi de chaque exigence du cahier des charges |

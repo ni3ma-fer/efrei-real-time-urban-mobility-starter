@@ -1,0 +1,15 @@
+# Configuration Streamlit du dashboard (lue depuis le répertoire de lancement).
+[theme]
+base = "light"
+primaryColor = "#257de0"
+
+[server]
+headless = true
+port = 8501
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Masque le bouton « Deploy » et les menus de développement.
+toolbarMode = "viewer"

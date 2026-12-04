@@ -27,12 +27,15 @@ Aucun test n'appelle Internet ni une vraie base : les API sources sont simulées
 | `api/test_health_and_metrics.py` | liveness/readiness, 503 si PostgreSQL tombe, `degraded` si Cassandra tombe, métriques Prometheus |
 | `api/test_vehicles_and_stats.py` | chaque endpoint, filtres, erreurs 404/422/503, historique PostgreSQL et Cassandra |
 | `api/test_cassandra_provider.py` | reconnexion Cassandra limitée à une tentative toutes les 30 s |
+| `frontend/test_api_client.py` | client du dashboard : pagination, erreurs HTTP et réseau, 404 tolérés, health en 503 |
+| `frontend/test_ui.py` | fragments HTML : 7 KPI, barre de santé, bandeau, fiche véhicule, échappement des valeurs de l'API |
+| `frontend/test_helpers_and_charts.py` | filtres → paramètres d'API, périodes, formats français, couleurs et encodage secondaire des véhicules critiques, graphiques vides |
 
-État au 04/12/2026 : **156 tests, couverture 98 %** (lignes + branches).
+État au 04/12/2026 : **205 tests, couverture 98 %** (lignes + branches) ; `frontend/api_client.py`, `helpers.py`, `charts.py` et `ui.py` à 100 %.
 
 ## Périmètre de couverture
 
-Inclus : `mobility/` (ETL, règles métier, stockage, API), `starter/api/` (clients utilisés par l'ETL), `frontend/` (client API et fonctions d'aide du dashboard).
+Inclus : `mobility/` (ETL, règles métier, stockage, API), `starter/api/` (clients utilisés par l'ETL), `frontend/` (client API, fonctions d'aide et graphiques du dashboard).
 
 Exclus, avec justification :
 
