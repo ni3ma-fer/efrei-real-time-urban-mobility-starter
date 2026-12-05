@@ -17,5 +17,6 @@
 | [tests-qualite.md](tests-qualite.md) | tests, couverture, périmètre exclu |
 | [conformite.md](conformite.md) | suivi de chaque exigence du cahier des charges |
 | [rapport-captures.pdf](rapport-captures.pdf) | rapport PDF : la plateforme en captures commentées (dashboard, API, Jenkins, SonarQube, Docker Hub, K3s, Cassandra, Grafana), relevés du 04/12/2026 |
+| [video/demo-urban-mobility.mp4](video/demo-urban-mobility.mp4) | vidéo de démonstration (5 min, 1080p) : pipeline déclenché par un `git push`, outils de la chaîne, puis captures complémentaires (architecture, Cassandra, rollbacks) |
 
 `architecture.png` est le schéma conceptuel fourni avec le starter kit ; l'architecture réellement implémentée est dans [architecture.md](architecture.md).

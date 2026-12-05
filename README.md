@@ -6,6 +6,10 @@ Supervision de la flotte de vélos électriques Dott à Paris : un pipeline coll
 
 Dépôt de départ : [Santoudllo/efrei-real-time-urban-mobility-starter](https://github.com/Santoudllo/efrei-real-time-urban-mobility-starter) · branche de travail : `dev`
 
+**Démonstration et rapport**
+- [Vidéo de démonstration (5 min)](docs/video/demo-urban-mobility.mp4) : un `git push` déclenche le pipeline, puis Jenkins, SonarQube, Docker Hub, le cluster K3s, le dashboard, Grafana et Prometheus ; en fin de vidéo, l'architecture, la résilience Cassandra et l'historique des rollbacks
+- [Rapport en captures commentées (PDF)](docs/rapport-captures.pdf) : la plateforme en fonctionnement, composant par composant
+
 ## Deux façons de lancer le projet
 
 | | Option A : local | Option B : chaîne complète |
@@ -241,6 +245,7 @@ Relancer, dans cet ordre :
 - [Tests et qualité](docs/tests-qualite.md)
 - [Conformité au cahier des charges](docs/conformite.md) : état de chaque exigence
 - [Rapport en captures commentées (PDF)](docs/rapport-captures.pdf) : la plateforme en fonctionnement, composant par composant
+- [Vidéo de démonstration (MP4, 5 min)](docs/video/demo-urban-mobility.mp4)
 
 ## Sécurité
 
